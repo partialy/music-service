@@ -5,6 +5,8 @@ export const platformActions = {
   wy: [...songs, '/playlist/search', '/playlist/tracks', '/playlist/recommended', '/ranking/list', '/ranking/tracks'],
   kg: [...songs, '/playlist/search', '/playlist/tracks', '/playlist/recommended', '/ranking/list', '/ranking/tracks'],
   kw: [...songs, '/ranking/list', '/ranking/tracks'],
+  soda: ['/song/search', '/song/detail', '/song/lyric', '/playlist/search'],
+  apple: ['/song/search', '/song/detail', '/song/url'],
   qq: ['/song/search'],
   migu: ['/song/search'],
   fivesing: ['/song/search'],

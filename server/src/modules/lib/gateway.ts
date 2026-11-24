@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ApiError } from '../../api/types';
 import { callKg } from '../kg/gateway';
 import { record, upstreamResult, type Cookies, type Inputs, type Result } from '../music/types';
@@ -19,6 +20,8 @@ function required(input: Inputs, key: string): string {
 
 export async function callPlatform(platform: Platform, action: MusicAction, input: Inputs,
   cookies: Cookies, timeout: number): Promise<Result> {
+  if (platform === 'soda') return callSoda(action, input, cookies, timeout);
+  if (platform === 'apple') return callApple(action, input, timeout);
   if (!action.startsWith('/song/')) return browsePlatform(platform, action, input, cookies, timeout);
   const id = action === '/song/search' ? required(input, 'keyword') : required(input, 'id');
   if (action === '/song/search') {
@@ -112,6 +115,70 @@ export async function callPlatform(platform: Platform, action: MusicAction, inpu
   return result;
 }
 
+async function callSoda(action: MusicAction, input: Inputs, cookies: Cookies, timeout: number): Promise<Result> {
+  const headers = { Referer: 'https://www.qishui.com/' };
+  if (action === '/song/search' || action === '/playlist/search') {
+    const kind = action === '/song/search' ? 'track' : 'playlist';
+    const id = required(input, 'keyword');
+    const offset = paginationSize(input.offset, 0, 10000, true);
+    const limit = paginationSize(input.limit, 20, 100);
+    const target = makeUrl('https://api.qishui.com/luna/pc/search/' + kind, {
+      q: id, cursor: String(offset), count: String(limit), search_id: randomUUID(),
+      search_method: 'input', debug_params: '', from_search_id: '', search_scene: '',
+      aid: '386088', device_platform: 'web', channel: 'pc_web',
+    });
+    const result = await requestPlatform(target, cookies, timeout, headers);
+    if (result.outcome !== 'success' || Array.isArray(record(result.data).result_groups)) return result;
+    return { ...result, status: result.data === null ? 502 : result.status, outcome: 'upstream' };
+  }
+  if (action === '/song/detail' || action === '/song/lyric') {
+    const id = required(input, 'id');
+    if (!/^\d+$/.test(id)) throw new ApiError(400, 'input', 'Invalid Soda track ID');
+    const url = makeUrl('https://beta-luna.douyin.com/luna/h5/seo_track', {
+      track_id: id, device_platform: 'web',
+    });
+    const result = await requestPlatform(url, {}, timeout, headers);
+    if (result.outcome !== 'success' || record(record(result.data).seo_track).track) return result;
+    return { ...result, outcome: 'upstream' };
+  }
+  throw new ApiError(404, 'input', 'Platform action unavailable');
+}
+
+async function callApple(action: MusicAction, input: Inputs, timeout: number): Promise<Result> {
+  const country = input.country ?? 'US';
+  if (typeof country !== 'string' || !/^[a-z]{2}$/i.test(country)) {
+    throw new ApiError(400, 'input', 'Invalid Apple country code');
+  }
+  const headers = { Referer: 'https://music.apple.com/' };
+  if (action === '/song/search') {
+    const term = required(input, 'keyword');
+    const limit = paginationSize(input.limit, 20, 100);
+    const url = makeUrl('https://itunes.apple.com/search', {
+      term, country: country.toUpperCase(), media: 'music', entity: 'song', limit: String(limit),
+    });
+    return appleResult(await requestPlatform(url, {}, timeout, headers));
+  }
+  if (action === '/song/detail' || action === '/song/url') {
+    const id = required(input, 'id');
+    if (!/^\d+$/.test(id)) throw new ApiError(400, 'input', 'Invalid Apple track ID');
+    if (action === '/song/url') requireAutoQuality(input);
+    const url = makeUrl('https://itunes.apple.com/lookup', { id, country: country.toUpperCase(), entity: 'song' });
+    return appleResult(await requestPlatform(url, {}, timeout, headers), action === '/song/url' ? 'preview' : 'detail');
+  }
+  throw new ApiError(404, 'input', 'Platform action unavailable');
+}
+
+function appleResult(result: Result, mode: 'search' | 'detail' | 'preview' = 'search'): Result {
+  if (result.outcome !== 'success') return result;
+  const results = record(result.data).results;
+  if (!Array.isArray(results)) return { ...result, outcome: 'upstream' };
+  if (mode === 'search') return result;
+  if (results.some((item) => mode === 'detail' || typeof record(item).previewUrl === 'string' && record(item).previewUrl)) {
+    return result;
+  }
+  return { ...result, outcome: 'upstream' };
+}
+
 function requireAutoQuality(input: Inputs): void {
   if (input.quality !== undefined && input.quality !== 'auto') {
     throw new ApiError(400, 'input', 'Explicit quality is unavailable');
@@ -203,7 +270,7 @@ async function requestPlatform(url: URL, cookies: Cookies, timeout: number, head
     try { data = JSON.parse(raw); } catch { /* Preserve text responses. */ }
     const fields = record(data);
     const failed = !response.ok || fields.success === false ||
-      failedCode(fields.code, true) || failedCode(fields.error_code, false);
+      failedCode(fields.code, true) || failedCode(fields.error_code, false) || failedCode(fields.status_code, false);
     return upstreamResult(response.status, data, failed);
   } catch (error) {
     if (error instanceof Error && error.name === 'TimeoutError') throw new ApiError(504, 'timeout', 'Upstream request timed out');

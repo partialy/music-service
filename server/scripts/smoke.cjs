@@ -26,6 +26,18 @@ async function smoke() {
     if (target.origin === 'https://www.jamendo.com' && target.pathname === '/api/tracks') {
       return new Response(JSON.stringify([{ id: 902165, stream: { mp3: 'https://example.com/audio' } }]));
     }
+    if (target.hostname === 'itunes.apple.com') {
+      if (target.pathname === '/search') return Response.json({ resultCount: 1, results: [{ trackId: 42 }] });
+      if (target.searchParams.get('id') === '43') return Response.json({ resultCount: 1, results: [{ trackId: 43 }] });
+      return Response.json({ resultCount: 1, results: [{ trackId: 42, previewUrl: 'https://example.com/preview' }] });
+    }
+    if (target.hostname === 'beta-luna.douyin.com') {
+      return Response.json({ seo_track: { track: { id: '7304719759323564095' } }, lyric: { content: 'native' } });
+    }
+    if (target.hostname === 'api.qishui.com') {
+      if (target.searchParams.get('q') === 'empty') return new Response('');
+      return Response.json({ result_groups: [] });
+    }
     const failed = String(url).includes('failure');
     return new Response(JSON.stringify(failed ? { code: 500, data: { native: 1 } } : { code: 200, result: ['native'] }));
   };
@@ -52,7 +64,7 @@ async function smoke() {
       assert.equal(typeof require('../dist/modules/kg/legacy/module/' + name), 'function', name);
     }
     assert.deepEqual((await request('/health')).body, { code: 0, msg: 'OK', data: { status: 'ok' }, success: true });
-    assert.equal((await request('/lib/platform/list')).body.data.length, 9);
+    assert.equal((await request('/lib/platform/list')).body.data.length, 11);
     const first = await request('/lib/song/search?platform=wy&keyword=music', { headers: { Cookie: 'client=direct' } });
     assert.deepEqual(first.body.data, { code: 200, result: ['native'] });
     assert.equal(requests.at(-1).cookie, 'client=direct');
@@ -92,6 +104,22 @@ async function smoke() {
     const rank = await request('/lib/ranking/tracks?platform=wy&id=3778678');
     assert.equal(rank.body.success, true);
     assert.equal(new URL(requests.at(-1).url).pathname, '/api/v3/playlist/detail');
+    const apple = await request('/lib/song/search?platform=apple&keyword=hello&country=cn');
+    assert.deepEqual(apple.body.data, { resultCount: 1, results: [{ trackId: 42 }] });
+    assert.equal(new URL(requests.at(-1).url).searchParams.get('country'), 'CN');
+    const preview = await request('/lib/song/url?platform=apple&id=42');
+    assert.equal(preview.body.data.results[0].previewUrl, 'https://example.com/preview');
+    const missingPreview = await request('/lib/song/url?platform=apple&id=43');
+    assert.equal(missingPreview.status, 200);
+    assert.equal(missingPreview.body.success, false);
+    assert.deepEqual(missingPreview.body.data, { resultCount: 1, results: [{ trackId: 43 }] });
+    const soda = await request('/lib/song/lyric?platform=soda&id=7304719759323564095');
+    assert.deepEqual(soda.body.data.lyric, { content: 'native' });
+    const sodaSearch = await request('/lib/playlist/search?platform=soda&keyword=none');
+    assert.equal(sodaSearch.body.success, true);
+    const sodaEmpty = await request('/lib/song/search?platform=soda&keyword=empty');
+    assert.equal(sodaEmpty.status, 502);
+    assert.equal(sodaEmpty.body.success, false);
     console.log('Smoke passed: health, 240 module imports, raw payloads, proxy Cookie lifecycle and analytics');
   } finally {
     global.fetch = nativeFetch;
