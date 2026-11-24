@@ -33,16 +33,18 @@ export function publicSearch(platform: string, keyword: string): SearchTarget | 
       query: { search_type: 'video', keyword, page: '1', page_size: '20' },
       headers: { Referer: 'https://www.bilibili.com/' },
     };
-    case 'jamendo': {
-      const nonce = String(Math.random());
-      const digest = createHash('sha1').update('/api/search' + nonce).digest('hex');
-      return {
-        endpoint: 'https://www.jamendo.com/api/search',
-        query: { query: keyword, type: 'track', limit: '20', identities: 'www' },
-        headers: { Referer: 'https://www.jamendo.com/search', 'x-jam-call': '$' + digest + '*' + nonce + '~',
-          'x-jam-version': '4gvfvv', 'x-requested-with': 'XMLHttpRequest' },
-      };
-    }
+    case 'jamendo': return jamendoRequest('/api/search', { query: keyword, type: 'track', limit: '20', identities: 'www' });
     default: return undefined;
   }
+}
+
+export function jamendoRequest(path: '/api/search' | '/api/tracks', query: Record<string, string>): SearchTarget {
+  const nonce = String(Math.random());
+  const digest = createHash('sha1').update(path + nonce).digest('hex');
+  return {
+    endpoint: 'https://www.jamendo.com' + path,
+    query,
+    headers: { Referer: 'https://www.jamendo.com/search', 'x-jam-call': '$' + digest + '*' + nonce + '~',
+      'x-jam-version': '4gvfvv', 'x-requested-with': 'XMLHttpRequest' },
+  };
 }

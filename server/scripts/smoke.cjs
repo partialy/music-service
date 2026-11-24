@@ -16,6 +16,16 @@ async function smoke() {
   const requests = [];
   global.fetch = async (url, options) => {
     requests.push({ url: String(url), cookie: options.headers.Cookie });
+    const target = new URL(url);
+    if (target.pathname === '/x/web-interface/view') {
+      return new Response(JSON.stringify({ code: 0, data: { cid: 1234 } }));
+    }
+    if (target.pathname === '/x/player/playurl') {
+      return new Response(JSON.stringify({ code: 0, data: { dash: { audio: [{ id: 30280 }] } } }));
+    }
+    if (target.origin === 'https://www.jamendo.com' && target.pathname === '/api/tracks') {
+      return new Response(JSON.stringify([{ id: 902165, stream: { mp3: 'https://example.com/audio' } }]));
+    }
     const failed = String(url).includes('failure');
     return new Response(JSON.stringify(failed ? { code: 500, data: { native: 1 } } : { code: 200, result: ['native'] }));
   };
@@ -68,6 +78,20 @@ async function smoke() {
     assert.equal(Object.hasOwn(credentials[0], 'sealed'), false);
     await request('/admin/credentials/wy', { method: 'DELETE' });
     assert.equal((await request('/proxy/lib/song/search?platform=wy&keyword=test')).status, 503);
+    const bili = await request('/lib/song/url?platform=bilibili&id=BV1smyDzEEqp');
+    assert.equal(bili.body.success, true);
+    assert.deepEqual(bili.body.data.data.dash.audio, [{ id: 30280 }]);
+    assert.equal(new URL(requests.at(-1).url).searchParams.get('cid'), '1234');
+    const beforeInvalid = requests.length;
+    assert.equal((await request('/lib/song/url?platform=bilibili&id=invalid')).status, 400);
+    assert.equal(requests.length, beforeInvalid);
+    const jamendo = await request('/lib/song/url?platform=jamendo&id=902165');
+    assert.equal(jamendo.body.success, true);
+    assert.deepEqual(jamendo.body.data, [{ id: 902165, stream: { mp3: 'https://example.com/audio' } }]);
+    assert.equal((await request('/lib/playlist/search?platform=jamendo&keyword=jazz&offset=20')).status, 400);
+    const rank = await request('/lib/ranking/tracks?platform=wy&id=3778678');
+    assert.equal(rank.body.success, true);
+    assert.equal(new URL(requests.at(-1).url).pathname, '/api/v3/playlist/detail');
     console.log('Smoke passed: health, 240 module imports, raw payloads, proxy Cookie lifecycle and analytics');
   } finally {
     global.fetch = nativeFetch;

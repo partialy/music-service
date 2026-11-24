@@ -9,3 +9,9 @@
 ```http
 GET /api/v1/proxy/lib/playlist/search?platform=wy&keyword=华语
 ```
+
+Jamendo 支持歌单搜索。使用 `platform=jamendo` 和 `keyword`，可指定 `limit`；当前只支持 `offset=0`。
+
+```http
+GET /api/v1/proxy/lib/playlist/search?platform=jamendo&keyword=jazz
+```

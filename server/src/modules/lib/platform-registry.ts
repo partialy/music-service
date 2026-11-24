@@ -2,15 +2,15 @@ export const plannedPlatforms = ['wy', 'kg', 'kw', 'qq', 'migu', 'qianqian', 'so
   'fivesing', 'jamendo', 'joox', 'bilibili', 'apple', 'spotify'] as const;
 const songs = ['/song/search', '/song/url', '/song/lyric'] as const;
 export const platformActions = {
-  wy: [...songs, '/playlist/search', '/playlist/tracks', '/playlist/recommended', '/ranking/list'],
+  wy: [...songs, '/playlist/search', '/playlist/tracks', '/playlist/recommended', '/ranking/list', '/ranking/tracks'],
   kg: [...songs, '/playlist/search', '/playlist/tracks', '/playlist/recommended', '/ranking/list', '/ranking/tracks'],
   kw: [...songs, '/ranking/list', '/ranking/tracks'],
   qq: ['/song/search'],
   migu: ['/song/search'],
   fivesing: ['/song/search'],
   joox: ['/song/search'],
-  bilibili: ['/song/search'],
-  jamendo: ['/song/search'],
+  bilibili: ['/song/search', '/song/url', '/song/detail'],
+  jamendo: ['/song/search', '/song/url', '/playlist/search'],
 } as const;
 export type Platform = keyof typeof platformActions;
 export type MusicAction = typeof platformActions[Platform][number];

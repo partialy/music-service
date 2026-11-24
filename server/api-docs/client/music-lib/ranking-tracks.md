@@ -13,3 +13,9 @@ GET /api/v1/lib/ranking/tracks?platform=kg&id=8888&limit=20
 ```
 
 响应遵循 `{ code, msg, data, success }`，业务结果位于 `data`。
+
+网易云（`wy`）支持榜单曲目。先从榜单列表获得数字 ID，按榜单歌单读取上游回包。
+
+```http
+GET /api/v1/lib/ranking/tracks?platform=wy&id=3778678&limit=3
+```

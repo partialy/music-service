@@ -1,7 +1,7 @@
 import { ApiError } from '../../api/types';
 import { callKg } from '../kg/gateway';
 import { record, upstreamResult, type Cookies, type Inputs, type Result } from '../music/types';
-import { publicSearch } from './public-search';
+import { jamendoRequest, publicSearch } from './public-search';
 import type { MusicAction, Platform } from './platform-registry';
 
 const wyQuality: Record<string, string> = {
@@ -24,6 +24,39 @@ export async function callPlatform(platform: Platform, action: MusicAction, inpu
   if (action === '/song/search') {
     const target = publicSearch(platform, id);
     if (target) return requestPlatform(makeUrl(target.endpoint, target.query), cookies, timeout, target.headers);
+  }
+  if (platform === 'jamendo' && action === '/song/url') {
+    if (!/^\d+$/.test(id)) throw new ApiError(400, 'input', 'Invalid Jamendo track ID');
+    requireAutoQuality(input);
+    const target = jamendoRequest('/api/tracks', { id });
+    const result = await requestPlatform(makeUrl(target.endpoint, target.query), cookies, timeout, target.headers);
+    if (result.outcome !== 'success') return result;
+    const track = Array.isArray(result.data) ? record(result.data[0]) : {};
+    const streams = [...Object.values(record(track.stream)), ...Object.values(record(track.download))];
+    return streams.some((url) => typeof url === 'string' && url) ? result : { ...result, outcome: 'upstream' };
+  }
+  if (platform === 'bilibili' && (action === '/song/detail' || action === '/song/url')) {
+    const detailUrl = makeUrl('https://api.bilibili.com/x/web-interface/view', { bvid: id });
+    if (!/^BV[a-zA-Z0-9]{10}$/.test(id)) throw new ApiError(400, 'input', 'Invalid BVID');
+    const headers = { Referer: 'https://www.bilibili.com/' };
+    if (action === '/song/detail') return requestPlatform(detailUrl, cookies, timeout, headers);
+
+    requireAutoQuality(input);
+    let cid = input.cid;
+    if (cid === undefined) {
+      const detail = await requestPlatform(detailUrl, cookies, timeout, headers);
+      if (detail.outcome !== 'success') return detail;
+      cid = String(record(record(detail.data).data).cid ?? '');
+      if (!/^\d+$/.test(String(cid))) return { ...detail, outcome: 'upstream' };
+    }
+    if (typeof cid !== 'string' || !/^\d+$/.test(cid)) throw new ApiError(400, 'input', 'Invalid CID');
+    const playbackUrl = makeUrl('https://api.bilibili.com/x/player/playurl', { bvid: id, cid, fnval: '80' });
+    const result = await requestPlatform(playbackUrl, cookies, timeout, headers);
+    if (result.outcome !== 'success') return result;
+    const playback = record(record(result.data).data);
+    const audio = record(playback.dash).audio;
+    return (Array.isArray(audio) && audio.length || Array.isArray(playback.durl) && playback.durl.length)
+      ? result : { ...result, outcome: 'upstream' };
   }
   if (platform === 'kg') {
     if (action === '/song/search') return callKg('/search', { ...input, keywords: id, type: 'song' }, cookies, timeout);
@@ -79,11 +112,24 @@ export async function callPlatform(platform: Platform, action: MusicAction, inpu
   return result;
 }
 
+function requireAutoQuality(input: Inputs): void {
+  if (input.quality !== undefined && input.quality !== 'auto') {
+    throw new ApiError(400, 'input', 'Explicit quality is unavailable');
+  }
+}
+
 async function browsePlatform(platform: Platform, action: MusicAction, input: Inputs,
   cookies: Cookies, timeout: number): Promise<Result> {
   const limit = paginationSize(input.limit, 20, 100);
   const offset = paginationSize(input.offset, 0, 10000, true);
   const page = Math.floor(offset / limit) + 1;
+  if (platform === 'jamendo' && action === '/playlist/search') {
+    const target = jamendoRequest('/api/search', {
+      query: required(input, 'keyword'), type: 'playlist', limit: String(limit), identities: 'www',
+    });
+    if (offset) throw new ApiError(400, 'input', 'This endpoint only supports offset 0');
+    return requestPlatform(makeUrl(target.endpoint, target.query), cookies, timeout, target.headers);
+  }
   if (platform === 'kg') {
     const params = { ...input, pagesize: limit, page };
     if (action === '/playlist/search') {
@@ -102,12 +148,13 @@ async function browsePlatform(platform: Platform, action: MusicAction, input: In
       '/playlist/tracks': 'https://music.163.com/api/v3/playlist/detail',
       '/playlist/recommended': 'https://music.163.com/api/personalized/playlist',
       '/ranking/list': 'https://music.163.com/api/toplist/detail',
+      '/ranking/tracks': 'https://music.163.com/api/v3/playlist/detail',
     };
     const endpoint = endpoints[action];
     if (endpoint) {
       const query: Record<string, string> = { offset: String(offset), limit: String(limit) };
       if (action === '/playlist/search') Object.assign(query, { s: required(input, 'keyword'), type: '1000' });
-      if (action === '/playlist/tracks') Object.assign(query, { id: required(input, 'id'), n: String(offset + limit) });
+      if (action === '/playlist/tracks' || action === '/ranking/tracks') Object.assign(query, { id: required(input, 'id'), n: String(offset + limit) });
       return requestPlatform(makeUrl(endpoint, query), cookies, timeout);
     }
   }

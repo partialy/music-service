@@ -185,6 +185,8 @@
 | 榜单列表 | `GET` | `/api/v1/lib/ranking/list` | 无需鉴权 | [查看文档](client/music-lib/ranking-list.md) |
 | 榜单曲目 | `GET` | `/api/v1/lib/ranking/tracks` | 无需鉴权 | [查看文档](client/music-lib/ranking-tracks.md) |
 
+| Bilibili 视频详情 | `GET` | `/api/v1/lib/song/detail` | 无需鉴权 | [查看文档](client/music-lib/song-detail.md) |
+
 ### 酷狗原生
 
 | 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
@@ -232,3 +234,4 @@
 | 酷狗榜单列表（kg 代理） | `GET` | `/api/v1/proxy/kg/rank/list` | 需托管 Cookie | [查看文档](client/music-proxy/kg-rank-list.md) |
 | 酷狗榜单曲目（kg 代理） | `GET` | `/api/v1/proxy/kg/rank/audio` | 需托管 Cookie | [查看文档](client/music-proxy/kg-rank-audio.md) |
 | 代理平台能力 | `GET` | `/api/v1/proxy/lib/platform/list` | 无需鉴权 | [查看文档](client/music-proxy/lib-platform-list.md) |
+| Bilibili 视频详情（代理） | `GET` | `/api/v1/proxy/lib/song/detail` | 需托管 Cookie | [查看文档](client/music-proxy/lib-song-detail.md) |
