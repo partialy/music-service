@@ -1,0 +1,17 @@
+# 榜单（WY JS）
+
+`GET /api/v1/wy/toplist`
+
+无需查询参数。
+
+使用 X-Music-Credential 请求头提供调用者自己的授权 Cookie（按需）；不要在 URL 传递凭据。
+
+### 请求示例
+
+```http
+GET /api/v1/wy/toplist
+```
+
+### 响应
+
+NeteaseCloudMusicApi 4.34.1 原生 JSON 整体作为 data，保留原生 code 及业务字段。外层 success 表示 HTTP 成功；业务状态以 data 为准。HTTP 400 参数错误，502 上游/不安全响应，503 服务或凭据不可用，504 超时。不返回上游 Set-Cookie。实际可用性取决于网络、账号权限和上游。仅处理授权内容。

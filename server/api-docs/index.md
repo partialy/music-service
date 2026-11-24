@@ -146,6 +146,12 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | :--- | :--- | :--- | :--- | :--- |
 | KG 引擎状态 | GET | /api/v1/admin/music/engine/kg | 网关 | [查看文档](admin/music/music-engine-kg.md) |
 
+### WY 引擎管理（admin/music）
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| WY 引擎状态 | GET | /api/v1/admin/music/engine/wy | 网关 | [查看文档](admin/music/music-engine-wy.md) |
+
 ## 客户端 / 公开接口（`client/`）
 
 ### 文件上传（`client/upload`）
@@ -311,3 +317,92 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | 歌曲评论 | GET | /api/v1/proxy/kg/comment/music | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-comment-music.md) |
 | 专辑评论 | GET | /api/v1/proxy/kg/comment/album | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-comment-album.md) |
 | 歌单评论 | GET | /api/v1/proxy/kg/comment/playlist | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-comment-playlist.md) |
+
+### 网易云 JS 直连（client/music-wy）
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 搜索 | GET | /api/v1/wy/search | 无需鉴权 | [查看文档](client/music-wy/wy-search.md) |
+| 云搜索 | GET | /api/v1/wy/cloudsearch | 无需鉴权 | [查看文档](client/music-wy/wy-cloudsearch.md) |
+| 搜索建议 | GET | /api/v1/wy/search/suggest | 无需鉴权 | [查看文档](client/music-wy/wy-search-suggest.md) |
+| 热搜 | GET | /api/v1/wy/search/hot | 无需鉴权 | [查看文档](client/music-wy/wy-search-hot.md) |
+| 热搜详情 | GET | /api/v1/wy/search/hot/detail | 无需鉴权 | [查看文档](client/music-wy/wy-search-hot-detail.md) |
+| 默认搜索词 | GET | /api/v1/wy/search/default | 无需鉴权 | [查看文档](client/music-wy/wy-search-default.md) |
+| 歌词 | GET | /api/v1/wy/lyric | 无需鉴权 | [查看文档](client/music-wy/wy-lyric.md) |
+| 新版歌词 | GET | /api/v1/wy/lyric/new | 无需鉴权 | [查看文档](client/music-wy/wy-lyric-new.md) |
+| 歌曲详情 | GET | /api/v1/wy/song/detail | 无需鉴权 | [查看文档](client/music-wy/wy-song-detail.md) |
+| 歌单详情 | GET | /api/v1/wy/playlist/detail | 无需鉴权 | [查看文档](client/music-wy/wy-playlist-detail.md) |
+| 歌单曲目 | GET | /api/v1/wy/playlist/track/all | 无需鉴权 | [查看文档](client/music-wy/wy-playlist-track-all.md) |
+| 歌单分类 | GET | /api/v1/wy/playlist/catlist | 无需鉴权 | [查看文档](client/music-wy/wy-playlist-catlist.md) |
+| 热门分类 | GET | /api/v1/wy/playlist/hot | 无需鉴权 | [查看文档](client/music-wy/wy-playlist-hot.md) |
+| 热门歌单 | GET | /api/v1/wy/top/playlist | 无需鉴权 | [查看文档](client/music-wy/wy-top-playlist.md) |
+| 精品歌单 | GET | /api/v1/wy/top/playlist/highquality | 无需鉴权 | [查看文档](client/music-wy/wy-top-playlist-highquality.md) |
+| 精品歌单标签 | GET | /api/v1/wy/playlist/highquality/tags | 无需鉴权 | [查看文档](client/music-wy/wy-playlist-highquality-tags.md) |
+| 专辑 | GET | /api/v1/wy/album | 无需鉴权 | [查看文档](client/music-wy/wy-album.md) |
+| 专辑详情 | GET | /api/v1/wy/album/detail | 无需鉴权 | [查看文档](client/music-wy/wy-album-detail.md) |
+| 新碟 | GET | /api/v1/wy/album/new | 无需鉴权 | [查看文档](client/music-wy/wy-album-new.md) |
+| 最新专辑 | GET | /api/v1/wy/album/newest | 无需鉴权 | [查看文档](client/music-wy/wy-album-newest.md) |
+| 歌手详情 | GET | /api/v1/wy/artist/detail | 无需鉴权 | [查看文档](client/music-wy/wy-artist-detail.md) |
+| 歌手热门歌曲 | GET | /api/v1/wy/artists | 无需鉴权 | [查看文档](client/music-wy/wy-artists.md) |
+| 歌手歌曲 | GET | /api/v1/wy/artist/songs | 无需鉴权 | [查看文档](client/music-wy/wy-artist-songs.md) |
+| 歌手专辑 | GET | /api/v1/wy/artist/album | 无需鉴权 | [查看文档](client/music-wy/wy-artist-album.md) |
+| 歌手列表 | GET | /api/v1/wy/artist/list | 无需鉴权 | [查看文档](client/music-wy/wy-artist-list.md) |
+| 榜单 | GET | /api/v1/wy/toplist | 无需鉴权 | [查看文档](client/music-wy/wy-toplist.md) |
+| 榜单详情 | GET | /api/v1/wy/toplist/detail | 无需鉴权 | [查看文档](client/music-wy/wy-toplist-detail.md) |
+| 歌手榜 | GET | /api/v1/wy/toplist/artist | 无需鉴权 | [查看文档](client/music-wy/wy-toplist-artist.md) |
+| 新歌 | GET | /api/v1/wy/top/song | 无需鉴权 | [查看文档](client/music-wy/wy-top-song.md) |
+| 歌曲评论 | GET | /api/v1/wy/comment/music | 无需鉴权 | [查看文档](client/music-wy/wy-comment-music.md) |
+| 专辑评论 | GET | /api/v1/wy/comment/album | 无需鉴权 | [查看文档](client/music-wy/wy-comment-album.md) |
+| 歌单评论 | GET | /api/v1/wy/comment/playlist | 无需鉴权 | [查看文档](client/music-wy/wy-comment-playlist.md) |
+| 相关歌单 | GET | /api/v1/wy/related/playlist | 无需鉴权 | [查看文档](client/music-wy/wy-related-playlist.md) |
+| 相似歌单 | GET | /api/v1/wy/simi/playlist | 无需鉴权 | [查看文档](client/music-wy/wy-simi-playlist.md) |
+| 相似歌曲 | GET | /api/v1/wy/simi/song | 无需鉴权 | [查看文档](client/music-wy/wy-simi-song.md) |
+| 首页横幅 | GET | /api/v1/wy/banner | 无需鉴权 | [查看文档](client/music-wy/wy-banner.md) |
+| 推荐歌单 | GET | /api/v1/wy/personalized | 无需鉴权 | [查看文档](client/music-wy/wy-personalized.md) |
+| 推荐新歌 | GET | /api/v1/wy/personalized/newsong | 无需鉴权 | [查看文档](client/music-wy/wy-personalized-newsong.md) |
+| 本人歌单 | GET | /api/v1/wy/user/playlist | 本人授权凭据 | [查看文档](client/music-wy/wy-user-playlist.md) |
+| 授权歌曲地址 | GET | /api/v1/wy/song/url | 本人授权凭据 | [查看文档](client/music-wy/wy-song-url.md) |
+| 授权歌曲地址新版 | GET | /api/v1/wy/song/url/v1 | 本人授权凭据 | [查看文档](client/music-wy/wy-song-url-v1.md) |
+
+### 网易云 JS 托管代理（client/music-proxy）
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 搜索 | GET | /api/v1/proxy/wy/search | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-search.md) |
+| 云搜索 | GET | /api/v1/proxy/wy/cloudsearch | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-cloudsearch.md) |
+| 搜索建议 | GET | /api/v1/proxy/wy/search/suggest | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-search-suggest.md) |
+| 热搜 | GET | /api/v1/proxy/wy/search/hot | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-search-hot.md) |
+| 热搜详情 | GET | /api/v1/proxy/wy/search/hot/detail | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-search-hot-detail.md) |
+| 默认搜索词 | GET | /api/v1/proxy/wy/search/default | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-search-default.md) |
+| 歌词 | GET | /api/v1/proxy/wy/lyric | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-lyric.md) |
+| 新版歌词 | GET | /api/v1/proxy/wy/lyric/new | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-lyric-new.md) |
+| 歌曲详情 | GET | /api/v1/proxy/wy/song/detail | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-song-detail.md) |
+| 歌单详情 | GET | /api/v1/proxy/wy/playlist/detail | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-playlist-detail.md) |
+| 歌单曲目 | GET | /api/v1/proxy/wy/playlist/track/all | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-playlist-track-all.md) |
+| 歌单分类 | GET | /api/v1/proxy/wy/playlist/catlist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-playlist-catlist.md) |
+| 热门分类 | GET | /api/v1/proxy/wy/playlist/hot | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-playlist-hot.md) |
+| 热门歌单 | GET | /api/v1/proxy/wy/top/playlist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-top-playlist.md) |
+| 精品歌单 | GET | /api/v1/proxy/wy/top/playlist/highquality | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-top-playlist-highquality.md) |
+| 精品歌单标签 | GET | /api/v1/proxy/wy/playlist/highquality/tags | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-playlist-highquality-tags.md) |
+| 专辑 | GET | /api/v1/proxy/wy/album | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-album.md) |
+| 专辑详情 | GET | /api/v1/proxy/wy/album/detail | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-album-detail.md) |
+| 新碟 | GET | /api/v1/proxy/wy/album/new | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-album-new.md) |
+| 最新专辑 | GET | /api/v1/proxy/wy/album/newest | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-album-newest.md) |
+| 歌手详情 | GET | /api/v1/proxy/wy/artist/detail | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-artist-detail.md) |
+| 歌手热门歌曲 | GET | /api/v1/proxy/wy/artists | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-artists.md) |
+| 歌手歌曲 | GET | /api/v1/proxy/wy/artist/songs | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-artist-songs.md) |
+| 歌手专辑 | GET | /api/v1/proxy/wy/artist/album | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-artist-album.md) |
+| 歌手列表 | GET | /api/v1/proxy/wy/artist/list | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-artist-list.md) |
+| 榜单 | GET | /api/v1/proxy/wy/toplist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-toplist.md) |
+| 榜单详情 | GET | /api/v1/proxy/wy/toplist/detail | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-toplist-detail.md) |
+| 歌手榜 | GET | /api/v1/proxy/wy/toplist/artist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-toplist-artist.md) |
+| 新歌 | GET | /api/v1/proxy/wy/top/song | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-top-song.md) |
+| 歌曲评论 | GET | /api/v1/proxy/wy/comment/music | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-comment-music.md) |
+| 专辑评论 | GET | /api/v1/proxy/wy/comment/album | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-comment-album.md) |
+| 歌单评论 | GET | /api/v1/proxy/wy/comment/playlist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-comment-playlist.md) |
+| 相关歌单 | GET | /api/v1/proxy/wy/related/playlist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-related-playlist.md) |
+| 相似歌单 | GET | /api/v1/proxy/wy/simi/playlist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-simi-playlist.md) |
+| 相似歌曲 | GET | /api/v1/proxy/wy/simi/song | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-simi-song.md) |
+| 首页横幅 | GET | /api/v1/proxy/wy/banner | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-banner.md) |
+| 推荐歌单 | GET | /api/v1/proxy/wy/personalized | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-personalized.md) |
+| 推荐新歌 | GET | /api/v1/proxy/wy/personalized/newsong | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-personalized-newsong.md) |
