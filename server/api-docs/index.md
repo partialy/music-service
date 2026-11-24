@@ -2,13 +2,15 @@
 
 ## 通用约定
 
+Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
+
 - 所有 JSON API 使用 `/api/v1` 前缀。管理接口位于 `/api/v1/admin`。
 - 部署侧网关可处理鉴权。
 - JSON 返回 `{ code, msg, data, success }`。成功为 `0`，失败为 `-1`。
-- 分页使用 `offset` 和 `limit`。
+- 管理接口分页使用 `offset` 和 `limit`；音乐原生分页使用 `page` 和 `limit`，搜索不提供虚构分页。
 
 - 音乐接口的 `data` 保留上游返回。业务失败时查看 `success` 和 `msg`，HTTP 200 也可能包含业务失败。
-- 在线文档支持对公开只读音乐接口和托管代理发起 GET，并展示 HTTP 状态、响应体和耗时。
+- 在线文档支持对公开只读音乐接口和托管代理发起 GET/POST，并展示 HTTP 状态、响应体和耗时。
 
 ---
 
@@ -130,6 +132,14 @@
 | 停用平台 Cookie | `DELETE` | `/api/v1/admin/credentials/:platform` | 网关 | [disable-credential.md](admin/music/disable-credential.md) |
 | 检测平台 Cookie | `POST` | `/api/v1/admin/credentials/:platform/test` | 网关 | [test-credential.md](admin/music/test-credential.md) |
 
+### Go 引擎管理（admin/music）
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 引擎状态 | GET | /api/v1/admin/music/engine | 网关 | [查看文档](admin/music/music-engine.md) |
+| 创建扫码会话 | POST | /api/v1/admin/music/login/create | 管理令牌 | [查看文档](admin/music/music-login-create.md) |
+| 检查扫码会话 | POST | /api/v1/admin/music/login/check | 管理令牌 | [查看文档](admin/music/music-login-check.md) |
+
 ## 客户端 / 公开接口（`client/`）
 
 ### 文件上传（`client/upload`）
@@ -170,3 +180,55 @@
 | 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
 | :--- | :--- | :--- | :--- | :--- |
 | 服务就绪探针 | `GET` | `/api/v1/health` | 否 | [healthCheck.md](client/health/healthCheck.md) |
+
+### Go 音乐 music-lib（client/music-lib）
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 平台能力列表 | `GET` | `/api/v1/lib/platform/list` | 无需鉴权 | [查看文档](client/music-lib/platform-list.md) |
+| 歌曲搜索 | `GET` | `/api/v1/lib/song/search` | 无需鉴权 | [查看文档](client/music-lib/song-search.md) |
+| 歌曲链接解析 | `GET` | `/api/v1/lib/song/parse` | 无需鉴权 | [查看文档](client/music-lib/song-parse.md) |
+| 歌曲播放地址 | `POST` | `/api/v1/lib/song/url` | 无需鉴权 | [查看文档](client/music-lib/song-url.md) |
+| 指定音质播放地址 | `POST` | `/api/v1/lib/song/url/quality` | 无需鉴权 | [查看文档](client/music-lib/song-url-quality.md) |
+| 可用音质 | `GET` | `/api/v1/lib/song/quality` | 无需鉴权 | [查看文档](client/music-lib/song-quality.md) |
+| 歌词 | `POST` | `/api/v1/lib/song/lyric` | 无需鉴权 | [查看文档](client/music-lib/song-lyric.md) |
+| 热门歌曲 | `GET` | `/api/v1/lib/song/hot` | 无需鉴权 | [查看文档](client/music-lib/song-hot.md) |
+| 歌单搜索 | `GET` | `/api/v1/lib/playlist/search` | 无需鉴权 | [查看文档](client/music-lib/playlist-search.md) |
+| 歌单曲目 | `GET` | `/api/v1/lib/playlist/tracks` | 无需鉴权 | [查看文档](client/music-lib/playlist-tracks.md) |
+| 歌单链接解析 | `GET` | `/api/v1/lib/playlist/parse` | 无需鉴权 | [查看文档](client/music-lib/playlist-parse.md) |
+| 推荐歌单 | `GET` | `/api/v1/lib/playlist/recommended` | 无需鉴权 | [查看文档](client/music-lib/playlist-recommended.md) |
+| 歌单分类 | `GET` | `/api/v1/lib/playlist/categories` | 无需鉴权 | [查看文档](client/music-lib/playlist-categories.md) |
+| 分类歌单 | `GET` | `/api/v1/lib/playlist/category/playlists` | 无需鉴权 | [查看文档](client/music-lib/playlist-category-playlists.md) |
+| 个人歌单 | `GET` | `/api/v1/lib/playlist/user` | 无需鉴权 | [查看文档](client/music-lib/playlist-user.md) |
+| 专辑搜索 | `GET` | `/api/v1/lib/album/search` | 无需鉴权 | [查看文档](client/music-lib/album-search.md) |
+| 专辑曲目 | `GET` | `/api/v1/lib/album/tracks` | 无需鉴权 | [查看文档](client/music-lib/album-tracks.md) |
+| 专辑链接解析 | `GET` | `/api/v1/lib/album/parse` | 无需鉴权 | [查看文档](client/music-lib/album-parse.md) |
+| 排行榜 | `GET` | `/api/v1/lib/ranking/list` | 无需鉴权 | [查看文档](client/music-lib/ranking-list.md) |
+| 榜单曲目 | `GET` | `/api/v1/lib/ranking/tracks` | 无需鉴权 | [查看文档](client/music-lib/ranking-tracks.md) |
+| 账号会员状态 | `GET` | `/api/v1/lib/account/vip` | 无需鉴权 | [查看文档](client/music-lib/account-vip.md) |
+| 酷狗 Songinfo 地址 | `POST` | `/api/v1/lib/song/url/songinfo` | 无需鉴权 | [查看文档](client/music-lib/song-url-songinfo.md) |
+
+### Go 音乐 music-proxy（client/music-proxy）
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 平台能力列表 | `GET` | `/api/v1/proxy/lib/platform/list` | 无需鉴权 | [查看文档](client/music-proxy/platform-list.md) |
+| 歌曲搜索 | `GET` | `/api/v1/proxy/lib/song/search` | 需托管凭据 | [查看文档](client/music-proxy/song-search.md) |
+| 歌曲链接解析 | `GET` | `/api/v1/proxy/lib/song/parse` | 需托管凭据 | [查看文档](client/music-proxy/song-parse.md) |
+| 歌曲播放地址 | `POST` | `/api/v1/proxy/lib/song/url` | 需托管凭据 | [查看文档](client/music-proxy/song-url.md) |
+| 指定音质播放地址 | `POST` | `/api/v1/proxy/lib/song/url/quality` | 需托管凭据 | [查看文档](client/music-proxy/song-url-quality.md) |
+| 可用音质 | `GET` | `/api/v1/proxy/lib/song/quality` | 需托管凭据 | [查看文档](client/music-proxy/song-quality.md) |
+| 歌词 | `POST` | `/api/v1/proxy/lib/song/lyric` | 需托管凭据 | [查看文档](client/music-proxy/song-lyric.md) |
+| 热门歌曲 | `GET` | `/api/v1/proxy/lib/song/hot` | 需托管凭据 | [查看文档](client/music-proxy/song-hot.md) |
+| 歌单搜索 | `GET` | `/api/v1/proxy/lib/playlist/search` | 需托管凭据 | [查看文档](client/music-proxy/playlist-search.md) |
+| 歌单曲目 | `GET` | `/api/v1/proxy/lib/playlist/tracks` | 需托管凭据 | [查看文档](client/music-proxy/playlist-tracks.md) |
+| 歌单链接解析 | `GET` | `/api/v1/proxy/lib/playlist/parse` | 需托管凭据 | [查看文档](client/music-proxy/playlist-parse.md) |
+| 推荐歌单 | `GET` | `/api/v1/proxy/lib/playlist/recommended` | 需托管凭据 | [查看文档](client/music-proxy/playlist-recommended.md) |
+| 歌单分类 | `GET` | `/api/v1/proxy/lib/playlist/categories` | 需托管凭据 | [查看文档](client/music-proxy/playlist-categories.md) |
+| 分类歌单 | `GET` | `/api/v1/proxy/lib/playlist/category/playlists` | 需托管凭据 | [查看文档](client/music-proxy/playlist-category-playlists.md) |
+| 专辑搜索 | `GET` | `/api/v1/proxy/lib/album/search` | 需托管凭据 | [查看文档](client/music-proxy/album-search.md) |
+| 专辑曲目 | `GET` | `/api/v1/proxy/lib/album/tracks` | 需托管凭据 | [查看文档](client/music-proxy/album-tracks.md) |
+| 专辑链接解析 | `GET` | `/api/v1/proxy/lib/album/parse` | 需托管凭据 | [查看文档](client/music-proxy/album-parse.md) |
+| 排行榜 | `GET` | `/api/v1/proxy/lib/ranking/list` | 需托管凭据 | [查看文档](client/music-proxy/ranking-list.md) |
+| 榜单曲目 | `GET` | `/api/v1/proxy/lib/ranking/tracks` | 需托管凭据 | [查看文档](client/music-proxy/ranking-tracks.md) |
+| 酷狗 Songinfo 地址 | `POST` | `/api/v1/proxy/lib/song/url/songinfo` | 需托管凭据 | [查看文档](client/music-proxy/song-url-songinfo.md) |

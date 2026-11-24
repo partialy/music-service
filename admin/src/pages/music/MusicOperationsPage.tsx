@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { MusicLoginDialog } from './MusicLoginDialog';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Form, Input, Tabs, Row, Select, Space, Statistic, Table, Tag, App } from 'antd';
 import { request } from '../../api/client';
@@ -36,6 +37,8 @@ export function MusicOperationsPage() {
   const [errors, setErrors] = useState<Breakdown[]>([]);
   const [cookies, setCookies] = useState<CookieRow[]>([]);
   const [error, setError] = useState('');
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [engineAvailable, setEngineAvailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const { message: toast } = App.useApp();
   const [form] = Form.useForm<{ platform: string; adapter?: string; cookie: string }>();
@@ -45,6 +48,7 @@ export function MusicOperationsPage() {
     let active = true;
     setLoading(true);
     setError('');
+    request('/music/engine', (value) => value).then(response => { if (active) setEngineAvailable(Boolean((response.data as { available?: boolean })?.available)); }).catch(() => { if (active) setEngineAvailable(false); });
     const query = new URLSearchParams({ from: String(Date.now() - hours * 3600000), offset: String((page - 1) * 20) });
     if (platform) query.set('platform', platform);
     if (source) query.set('module', source);
@@ -80,11 +84,11 @@ export function MusicOperationsPage() {
   return <main className="dashboard-page">
     <header className="dashboard-header">
       <h1>{leaf}</h1>
-      <Space><Link to="/api-docs">接口文档</Link><Button onClick={refresh} loading={loading}>刷新</Button></Space>
+      <Space><Tag color={engineAvailable ? "green" : "default"}>Go {engineAvailable ? "在线" : "离线"}</Tag><Link to="/api-docs">接口文档</Link><Button onClick={refresh} loading={loading}>刷新</Button></Space>
     </header>
     <Tabs activeKey={tab} items={tabs} onChange={(key) => { setTab(key); setPage(1); }} />
       {error && <Alert showIcon type="error" message={error} />}
-      {tab === 'cookies' && <Alert showIcon type="info" message="Go 音乐引擎尚未接入，暂不可检测 Cookie。" style={{ marginBottom: 16 }} />}
+      {tab === 'cookies' && !engineAvailable && <Alert showIcon type="info" message="Go 音乐引擎当前不可用。" style={{ marginBottom: 16 }} />}
       {tab !== 'cookies' && <Space wrap style={{ marginBottom: 16 }}>
         <Select value={hours} onChange={(v) => { setHours(v); setPage(1); }} options={[{ value: 1, label: '最近 1 小时' }, { value: 24, label: '最近 24 小时' }, { value: 168, label: '最近 7 天' }]} />
         <Select allowClear value={source} placeholder="全部模块" onChange={(v) => { setSource(v); setPage(1); }} options={['lib', 'kg'].map((value) => ({ value, label: value }))} />
@@ -107,7 +111,7 @@ export function MusicOperationsPage() {
       {tab === 'errors' && <Table rowKey={(r) => [r.module, r.platform, r.route, r.outcome].join(':')} loading={loading}
         dataSource={errors} pagination={false} columns={[...common, { title: '次数', dataIndex: 'total' }]} />}
       {tab === 'cookies' && <Space direction="vertical" size={20} style={{ width: '100%' }}>
-        <Card title="配置 Cookie">
+        <Card title="配置 Cookie" extra={<Button disabled={!engineAvailable} onClick={() => setLoginOpen(true)}>扫码登录</Button>}>
           <Form form={form} layout="vertical" onFinish={async ({ platform, adapter, cookie }) => {
             if (await mutate('/credentials/' + platform + suffix(adapter), { method: 'PUT', body: { cookie } })) {
               form.resetFields(['cookie']);
@@ -124,9 +128,10 @@ export function MusicOperationsPage() {
             { title: '状态', dataIndex: 'enabled', render: (enabled: number) => <Tag color={enabled ? 'green' : 'default'}>{enabled ? '启用' : '停用'}</Tag> },
             { title: '更新时间', dataIndex: 'updated_at', render: date },
             { title: '操作', render: (_, r: CookieRow) => <Space>
-              <Button size="small" disabled onClick={() => void mutate('/credentials/' + r.platform + '/test' + suffix(r.adapter), { method: 'POST' })}>检测</Button>
+              <Button size="small" disabled={!engineAvailable || !r.enabled || r.adapter === "kg"} onClick={() => void mutate('/credentials/' + r.platform + '/test' + suffix(r.adapter), { method: 'POST' })}>检测</Button>
               <Button size="small" disabled={!r.enabled} onClick={() => void mutate('/credentials/' + r.platform + suffix(r.adapter), { method: 'DELETE' })}>停用</Button>
             </Space> }]} />
       </Space>}
+      {loginOpen && <MusicLoginDialog onClose={() => setLoginOpen(false)} onSaved={() => { toast.success('登录成功，凭据已保存'); refresh(); }} />}
   </main>;
 }
