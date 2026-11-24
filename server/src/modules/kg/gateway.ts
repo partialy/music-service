@@ -7,7 +7,7 @@ const transport = require('./legacy/util/request') as { createRequest: (options:
 
 export const managedKgRoutes = new Set(['/search', '/search/hot', '/search/suggest', '/search/default',
   '/song/url', '/song/url/new', '/search/lyric', '/lyric', '/album/detail', '/album/songs',
-  '/playlist/track/all', '/rank/list', '/rank/audio']);
+  '/playlist/track/all', '/top/playlist', '/rank/list', '/rank/audio']);
 
 export async function callKg(route: string, input: Inputs, cookie: Cookies, timeout: number): Promise<Result> {
   if (!Object.hasOwn(kgRoutes, route)) throw new ApiError(404, 'input', 'Route not found');
@@ -36,6 +36,7 @@ function decode(response: Inputs, rejected = false): Result {
   const failed = rejected || fields.status === 0 || fields.success === false ||
     (fields.error_code !== undefined && fields.error_code !== 0 && fields.error_code !== '0');
   const result = upstreamResult(status, data, failed);
+  if (response.timedOut === true) result.outcome = 'timeout';
   if (Array.isArray(response.cookie)) {
     result.cookies = response.cookie.filter((value): value is string => typeof value === 'string' && !/[\r\n]/.test(value));
   }

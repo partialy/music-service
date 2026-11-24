@@ -18,13 +18,14 @@ function required(input: Inputs, key: string): string {
 
 export async function callPlatform(platform: Platform, action: MusicAction, input: Inputs,
   cookies: Cookies, timeout: number): Promise<Result> {
+  if (!action.startsWith('/song/')) return browsePlatform(platform, action, input, cookies, timeout);
   const id = action === '/song/search' ? required(input, 'keyword') : required(input, 'id');
   if (platform === 'kg') {
     if (action === '/song/search') return callKg('/search', { ...input, keywords: id, type: 'song' }, cookies, timeout);
     if (action === '/song/url') {
       const quality = typeof input.quality === 'string' ? input.quality : 'auto';
       const hash = typeof input.hash === 'string' ? input.hash : id;
-      return callKg('/song/url', { ...input, hash, quality }, cookies, timeout);
+      return callKg('/song/url', { ...input, hash, quality: quality === 'auto' ? undefined : quality }, cookies, timeout);
     }
     if (typeof input.accesskey === 'string') return callKg('/lyric', { ...input, id }, cookies, timeout);
     const search = await callKg('/search/lyric', { ...input, hash: id }, cookies, timeout);
@@ -62,7 +63,69 @@ export async function callPlatform(platform: Platform, action: MusicAction, inpu
       ? makeUrl('https://www.kuwo.cn/api/v1/www/music/playUrl', { mid: rid, type: 'music', httpsStatus: '1' })
       : makeUrl('https://m.kuwo.cn/newh5/singles/songinfoandlrc', { musicId: rid, httpsStatus: '1' });
   }
-  return requestPlatform(url, cookies, timeout);
+  const result = await requestPlatform(url, cookies, timeout);
+  if (platform === 'wy' && action === '/song/url' && quality !== 'auto' && result.outcome === 'success') {
+    const items = record(result.data).data;
+    const playback = Array.isArray(items) ? record(items[0]) : {};
+    if (!playback.url || (typeof playback.level === 'string' && playback.level !== wyQuality[quality])) {
+      return { ...result, outcome: 'upstream' };
+    }
+  }
+  return result;
+}
+
+async function browsePlatform(platform: Platform, action: MusicAction, input: Inputs,
+  cookies: Cookies, timeout: number): Promise<Result> {
+  const limit = paginationSize(input.limit, 20, 100);
+  const offset = paginationSize(input.offset, 0, 10000, true);
+  const page = Math.floor(offset / limit) + 1;
+  if (platform === 'kg') {
+    const params = { ...input, pagesize: limit, page };
+    if (action === '/playlist/search') {
+      return callKg('/search', { ...params, type: 'special', keywords: required(input, 'keyword') }, cookies, timeout);
+    }
+    if (action === '/playlist/tracks') {
+      return callKg('/playlist/track/all', { ...params, id: required(input, 'id'), offset }, cookies, timeout);
+    }
+    if (action === '/playlist/recommended') return callKg('/top/playlist', params, cookies, timeout);
+    if (action === '/ranking/list') return callKg('/rank/list', {}, cookies, timeout);
+    if (action === '/ranking/tracks') return callKg('/rank/audio', { ...params, rankid: required(input, 'id') }, cookies, timeout);
+  }
+  if (platform === 'wy') {
+    const endpoints: Partial<Record<MusicAction, string>> = {
+      '/playlist/search': 'https://music.163.com/api/cloudsearch/pc',
+      '/playlist/tracks': 'https://music.163.com/api/v3/playlist/detail',
+      '/playlist/recommended': 'https://music.163.com/api/personalized/playlist',
+      '/ranking/list': 'https://music.163.com/api/toplist/detail',
+    };
+    const endpoint = endpoints[action];
+    if (endpoint) {
+      const query: Record<string, string> = { offset: String(offset), limit: String(limit) };
+      if (action === '/playlist/search') Object.assign(query, { s: required(input, 'keyword'), type: '1000' });
+      if (action === '/playlist/tracks') Object.assign(query, { id: required(input, 'id'), n: String(offset + limit) });
+      return requestPlatform(makeUrl(endpoint, query), cookies, timeout);
+    }
+  }
+  if (platform === 'kw') {
+    if (action === '/ranking/list') {
+      return requestPlatform(new URL('https://www.kuwo.cn/rankList'), cookies, timeout);
+    }
+    if (action === '/ranking/tracks') {
+      return requestPlatform(makeUrl('https://kbangserver.kuwo.cn/ksong.s', {
+        from: 'pc', fmt: 'json', pn: String(page - 1), rn: String(limit), type: 'bang',
+        data: 'content', id: required(input, 'id'), show_copyright_off: '1', pcmp4: '1',
+      }), cookies, timeout);
+    }
+  }
+  throw new ApiError(404, 'input', 'Platform action unavailable');
+}
+
+function paginationSize(value: unknown, fallback: number, max: number, allowZero = false): number {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) throw new ApiError(400, 'input', 'Invalid pagination');
+  const number = Number(value);
+  if (number < (allowZero ? 0 : 1) || number > max) throw new ApiError(400, 'input', 'Invalid pagination');
+  return number;
 }
 
 function makeUrl(base: string, query: Record<string, string>): URL {

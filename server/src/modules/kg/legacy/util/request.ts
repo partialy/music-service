@@ -207,7 +207,7 @@ const createRequest = (options) => {
     // ========== 发送请求 ==========
     const answer = { status: 500, body: {}, cookie: [], headers: {} };
     try {
-      const response = await axios(requestOptions);
+      const response = await axios({ ...requestOptions, timeout: options.timeout || 15000, maxRedirects: 0 });
 
       let ssaCode = '';
 
@@ -260,8 +260,10 @@ const createRequest = (options) => {
       }
     } catch (e) {
       // 网络错误或请求异常
-      answer.status = 502;
-      answer.body = { status: 0, msg: e };
+      const timedOut = e?.code === 'ECONNABORTED' || e?.code === 'ETIMEDOUT';
+      answer.status = timedOut ? 504 : (e?.response?.status ?? 502);
+      answer.body = e?.response?.data ?? null;
+      answer.timedOut = timedOut;
       reject(answer);
     }
   });
@@ -367,7 +369,7 @@ const createCloudRequest = (options) => {
 
     const answer = { status: 500, body: {}, cookie: [], headers: {} };
     try {
-      const response = await axios(requestOptions);
+      const response = await axios({ ...requestOptions, timeout: options.timeout || 15000, maxRedirects: 0 });
       const raw = Buffer.from(response.data);
 
       // ========== AES-CBC 解密响应体 ==========
@@ -401,8 +403,10 @@ const createCloudRequest = (options) => {
         resolve(answer);
       }
     } catch (e) {
-      answer.status = 502;
-      answer.body = { status: 0, msg: e };
+      const timedOut = e?.code === 'ECONNABORTED' || e?.code === 'ETIMEDOUT';
+      answer.status = timedOut ? 504 : (e?.response?.status ?? 502);
+      answer.body = e?.response?.data ?? null;
+      answer.timedOut = timedOut;
       reject(answer);
     }
   });

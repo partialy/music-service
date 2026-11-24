@@ -3,7 +3,7 @@ import { ApiError, respond } from '../../api/types';
 import { callKg, managedKgRoutes } from '../kg/gateway';
 import { kgRoutes } from '../kg/route-manifest';
 import { callPlatform } from '../lib/gateway';
-import { activePlatforms, isMusicAction, isPlatform, musicActions } from '../lib/platform-registry';
+import { activePlatforms, isMusicAction, isPlatform, platformActions } from '../lib/platform-registry';
 import { cookieMap, record, type Cookies } from './types';
 
 export type ReadCookie = (platform: string, adapter: string) => Cookies;
@@ -11,7 +11,7 @@ export function musicRouter(kind: 'kg' | 'lib', timeout: number, managed?: ReadC
   const router = express.Router();
   if (kind === 'lib') {
     router.get('/platform/list', (_req, res) =>
-      respond(res, 200, 'success', 'OK', activePlatforms.map((platform) => ({ platform, actions: musicActions }))));
+      respond(res, 200, 'success', 'OK', activePlatforms.map((platform) => ({ platform, actions: platformActions[platform] }))));
   }
   if (kind === 'kg' && !managed) router.use(express.raw({ type: 'application/octet-stream', limit: '50mb' }));
   router.use(async (req, res) => {
@@ -20,7 +20,7 @@ export function musicRouter(kind: 'kg' | 'lib', timeout: number, managed?: ReadC
       throw new ApiError(404, 'input', 'Route not found');
     }
     if (kind === 'kg' && !Object.hasOwn(kgRoutes, route)) throw new ApiError(404, 'input', 'Route not found');
-    if (kind === 'lib' && (!isMusicAction(route) || !['GET', 'HEAD'].includes(req.method))) {
+    if (kind === 'lib' && (!['GET', 'HEAD'].includes(req.method))) {
       throw new ApiError(404, 'input', 'Route not found');
     }
     const body = Buffer.isBuffer(req.body) ? { data: req.body } : record(req.body);
@@ -31,7 +31,7 @@ export function musicRouter(kind: 'kg' | 'lib', timeout: number, managed?: ReadC
     res.locals.routeName = route;
     const cookies = managed ? managed(platform, kind) : getCookies(req, kind);
     const result = kind === 'kg' ? await callKg(route, input, cookies, timeout)
-      : isMusicAction(route) ? await callPlatform(platform, route, input, cookies, timeout)
+      : isMusicAction(platform, route) ? await callPlatform(platform, route, input, cookies, timeout)
       : (() => { throw new ApiError(404, 'input', 'Route not found'); })();
     if (!managed && kind === 'kg' && !input.noCookie && result.cookies?.length) res.append('Set-Cookie', result.cookies);
     if (managed || Object.keys(cookies).length) res.set('Cache-Control', 'no-store');

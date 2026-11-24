@@ -4,7 +4,7 @@ module.exports = (params, useAxios) => {
   const pagesize = params?.pagesize || 30;
   const paramsMap = {
     area_code: 1,
-    begin_idx: (Number(params.page || 1) - 1) * pagesize,
+    begin_idx: params.offset ?? (Number(params.page || 1) - 1) * pagesize,
     plat: 1,
     type: 1,
     // module: 'NONE',
