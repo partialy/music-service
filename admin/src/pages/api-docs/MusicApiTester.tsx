@@ -16,8 +16,12 @@ export function canTryMusic(doc: ApiDocDetail): boolean {
 }
 
 export function MusicApiTester({ doc }: { doc: ApiDocDetail }) {
-  const example = /^`{3}http\r?\nGET ([^\r\n]+)/m.exec(doc.content)?.[1];
-  const [query, setQuery] = useState(example?.split('?')[1] ?? '');
+  const examples = [...doc.content.matchAll(/^`{3}http\r?\nGET ([^\r\n]+)/gm)]
+    .map((match) => match[1]?.trim().split('?') ?? [])
+    .filter(([path, query]) => path === doc.path && Boolean(query))
+    .map(([, query]) => query!);
+  const uniqueExamples = [...new Set(examples)];
+  const [query, setQuery] = useState(uniqueExamples[0] ?? '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<TestResponse>();
@@ -69,6 +73,10 @@ export function MusicApiTester({ doc }: { doc: ApiDocDetail }) {
   return <Card size="small" title="试调接口" style={{ marginTop: 20 }}>
     <Space direction="vertical" style={{ width: '100%' }}>
       <Typography.Text code>GET {doc.path}</Typography.Text>
+      {uniqueExamples.length > 1 && <Space wrap>
+        {uniqueExamples.map((example, index) => <Button key={example} size="small" disabled={loading}
+          onClick={() => setQuery(example)}>{'示例 ' + (new URLSearchParams(example).get('platform') ?? String(index + 1))}</Button>)}
+      </Space>}
       <label htmlFor="music-api-query">查询参数</label>
       <Input id="music-api-query" value={query} onChange={(event) => setQuery(event.target.value)}
         placeholder="例如 platform=wy&keyword=晴天" onPressEnter={() => void send()} />
