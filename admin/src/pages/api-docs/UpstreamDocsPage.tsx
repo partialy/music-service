@@ -5,11 +5,11 @@ import { ExternalLink, RefreshCw, BookOpen } from 'lucide-react';
 import '../dashboard/dashboard.css';
 import './upstreamDocs.css';
 
-type Engine = 'wy' | 'kg';
+type Engine = 'wy' | 'kg' | 'kg-lite';
 type View = 'home' | 'docs';
 export function UpstreamDocsPage() {
   const [params, setParams] = useSearchParams();
-  const engine: Engine = params.get('engine') === 'kg' ? 'kg' : 'wy';
+  const engine: Engine = params.get('engine') === 'kg-lite' ? 'kg-lite' : params.get('engine') === 'kg' ? 'kg' : 'wy';
   const view: View = params.get('view') === 'home' ? 'home' : 'docs';
   const [revision, setRevision] = useState(0);
   const src = '/upstream-docs/' + engine + '/' + (view === 'docs' ? 'docs/' : '');
@@ -25,7 +25,7 @@ export function UpstreamDocsPage() {
     <Card size="small" className="upstream-docs-card">
       <div className="upstream-docs-toolbar">
         <Space wrap>
-          <Segmented<Engine> value={engine} options={[{ label: '网易云 WY', value: 'wy' }, { label: '酷狗 KG', value: 'kg' }]} onChange={value => change(value, view)} />
+          <Segmented<Engine> value={engine} options={[{ label: '网易云 WY', value: 'wy' }, { label: '酷狗 KG', value: 'kg' }, { label: '酷狗概念版', value: 'kg-lite' }]} onChange={value => change(value, view)} />
           <Segmented<View> value={view} options={[{ label: '服务首页', value: 'home' }, { label: '原版文档', value: 'docs' }]} onChange={value => change(engine, value)} />
         </Space>
         <Space wrap>
@@ -33,7 +33,7 @@ export function UpstreamDocsPage() {
           <Button icon={<ExternalLink size={16} />} href={src} target="_blank" rel="noopener noreferrer">新窗口打开</Button>
         </Space>
       </div>
-      <iframe key={src + ':' + revision} src={src} title={(engine === 'wy' ? '网易云' : '酷狗') + (view === 'docs' ? '原版接口文档' : '服务首页')}
+      <iframe key={src + ':' + revision} src={src} title={(engine === 'wy' ? '网易云' : engine === 'kg-lite' ? '酷狗概念版' : '酷狗') + (view === 'docs' ? '原版接口文档' : '服务首页')}
         className="upstream-docs-frame" sandbox="allow-scripts" referrerPolicy="no-referrer" />
     </Card>
   </main>;

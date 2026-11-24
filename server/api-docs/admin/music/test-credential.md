@@ -7,3 +7,5 @@
 platform=kg&adapter=kg（adapter 为查询参数，platform 为路径参数）检测独立 KG JS 原生搜索，不使用 Go 凭据。
 
 PUT /api/v1/admin/credentials/wy?adapter=wy 保存专属凭据；POST /api/v1/admin/credentials/wy/test?adapter=wy 检查 WY 原生搜索。
+
+概念版：platform=kg，adapter=kg-lite；独立保存、检测及停用，不与 kg 或 lib 凭据共用。

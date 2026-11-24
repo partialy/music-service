@@ -1,6 +1,6 @@
 # music-service Docker Compose 手动部署指南
 
-适用于 Linux Docker 服务器，包含 Server/Admin、Go、KG、WY 四个服务。以下示例使用服务器 192.168.9.18、SSH 端口 22、部署目录 /opt/music-service，首次部署前确认端口和目录未被其他项目使用。
+适用于 Linux Docker 服务器，包含 Server/Admin、Go、KG、WY、KG Lite 五个服务。以下示例使用服务器 192.168.9.18、SSH 端口 22、部署目录 /opt/music-service，首次部署前确认端口和目录未被其他项目使用。
 
 ## 1. 服务架构
 
@@ -10,8 +10,9 @@
 | music-go | 3201 | 不映射 | music-lib Go 引擎（13 个音源） |
 | music-kg | 3202 | 不映射 | KuGouMusicApi 1.6.3 |
 | music-wy | 3203 | 不映射 | NeteaseCloudMusicApi 4.34.1 |
+| music-kg-lite | 3204 | 不映射 | KuGouMusicApi 1.6.3（platform=lite） |
 
-生产环境 Admin 和 API 共用 3200，5200 仅为本地开发端口。三个引擎通过 Docker 内部网络访问，不需要映射到宿主机。
+生产环境 Admin 和 API 共用 3200，5200 仅为本地开发端口。四个引擎通过 Docker 内部网络访问，不需要映射到宿主机。
 
 ## 2. 准备环境
 
@@ -89,6 +90,7 @@ MUSIC_GO_TIMEOUT_MS=30000
 MUSIC_GO_MAX_CONCURRENT=16
 MUSIC_GO_MAX_RESPONSE_BYTES=33554432
 MUSIC_KG_TIMEOUT_MS=30000
+MUSIC_KG_LITE_TIMEOUT_MS=30000
 MUSIC_WY_TIMEOUT_MS=30000
 EOF
   )
@@ -106,7 +108,7 @@ chmod 600 .env
 | MUSIC_GO_TIMEOUT_MS | Go 请求超时（毫秒） |
 | MUSIC_GO_MAX_CONCURRENT | Go 最大并发数 |
 | MUSIC_GO_MAX_RESPONSE_BYTES | 引擎响应大小上限，默认 32 MiB；JS 网关也复用此限制 |
-| MUSIC_KG_TIMEOUT_MS / MUSIC_WY_TIMEOUT_MS | JS 引擎超时（毫秒） |
+| MUSIC_KG_TIMEOUT_MS / MUSIC_KG_LITE_TIMEOUT_MS / MUSIC_WY_TIMEOUT_MS | JS 引擎超时（毫秒） |
 
 注意：COOKIE_ENCRYPTION_KEY 更换后旧数据库中的加密 Cookie 将无法正常读取。备份 .env 时应安全保管，不得提交 Git 或向外公开。容器内部引擎地址由 compose.yaml 自动配置，无需另行填写。
 
@@ -132,7 +134,7 @@ docker compose -p music-service up -d --build
 
 首次构建需要下载基础镜像、JS 第三方依赖、pnpm 和系统依赖。三个音乐上游本体从 upstream-sources/ 本地归档构建，不再依赖原 GitHub 仓库或 WY npm 发布包。Go 模块也使用本地文件代理。
 
-预期四个容器均处于运行状态，健康检查最终显示 healthy。初次启动可能短暂处于 starting 状态。
+预期五个容器均处于运行状态，健康检查最终显示 healthy。初次启动可能短暂处于 starting 状态。
 
 ## 6. 访问与验收
 
@@ -143,6 +145,7 @@ docker compose -p music-service up -d --build
 | 原版接口文档 | http://192.168.9.18:3200/upstream-api-docs |
 | KG 原版文档 | http://192.168.9.18:3200/upstream-docs/kg/docs/ |
 | WY 原版文档 | http://192.168.9.18:3200/upstream-docs/wy/docs/ |
+| KG Lite 原版文档 | http://192.168.9.18:3200/upstream-docs/kg-lite/docs/ |
 
 在服务器执行以下检查：
 
@@ -151,16 +154,18 @@ BASE=http://192.168.9.18:3200
 curl -fsS "$BASE/api/v1/health"
 curl -fsS "$BASE/api/v1/lib/platform/list"
 curl -fsS "$BASE/api/v1/admin/music/engine/kg"
+curl -fsS "$BASE/api/v1/admin/music/engine/kg-lite"
 curl -fsS "$BASE/api/v1/admin/music/engine/wy"
 
 curl -fsS "$BASE/api/v1/kg/search/hot"
+curl -fsS "$BASE/api/v1/kg-lite/search/hot"
 curl -fsS "$BASE/api/v1/wy/search/hot"
 
 curl -fsS -o /dev/null -w 'KG docs HTTP %{http_code}\n' "$BASE/upstream-docs/kg/docs/"
 curl -fsS -o /dev/null -w 'WY docs HTTP %{http_code}\n' "$BASE/upstream-docs/wy/docs/"
 ```
 
-检查标准：主服务 health 返回成功；Go 平台列表包含 13 个音源；KG/WY 引擎状态 available=true；两个热搜接口 HTTP 成功且原生业务状态正常（KG data.status=1、WY data.code=200）；文档入口返回 HTTP 200。最后使用浏览器打开 Admin，检查原版文档的 iframe 能否加载正文。
+检查标准：主服务 health 返回成功；Go 平台列表包含 13 个音源；KG/KG Lite/WY 引擎状态 available=true；三个热搜接口 HTTP 成功且原生业务状态正常（KG/KG Lite data.status=1、WY data.code=200）；文档入口返回 HTTP 200。最后使用浏览器打开 Admin，检查原版文档的 iframe 能否加载正文。
 
 如果 3200 已被占用，可编辑 compose.yaml 中 music-service 的 ports，将：
 
@@ -174,7 +179,7 @@ curl -fsS -o /dev/null -w 'WY docs HTTP %{http_code}\n' "$BASE/upstream-docs/wy/
 - "${MUSIC_SERVICE_BIND:-127.0.0.1}:13200:3200"
 ```
 
-随后执行 docker compose -p music-service up -d music-service。访问地址使用 13200，容器端口及三个引擎地址保持不变。
+随后执行 docker compose -p music-service up -d music-service。访问地址使用 13200，容器端口及四个引擎地址保持不变。
 
 ## 7. 日常运维
 
@@ -183,7 +188,7 @@ cd /opt/music-service
 docker compose -p music-service ps
 docker compose -p music-service logs --tail=100
 docker compose -p music-service logs -f music-service
-docker compose -p music-service logs --tail=100 music-go music-kg music-wy
+docker compose -p music-service logs --tail=100 music-go music-kg music-wy music-kg-lite
 
 docker compose -p music-service restart music-service
 docker compose -p music-service restart music-wy
@@ -242,6 +247,7 @@ docker compose -p music-service ps
 ```bash
 docker compose -p music-service up -d --build --no-deps music-go
 docker compose -p music-service up -d --build --no-deps music-kg
+docker compose -p music-service up -d --build --no-deps music-kg-lite
 docker compose -p music-service up -d --build --no-deps music-wy
 ```
 
@@ -260,7 +266,7 @@ docker compose -p music-service up -d --build --no-deps music-service
 | 主服务正常，某音源返回 503 | 检查对应容器日志、健康状态及内部网络；托管代理还需检查专属 Cookie 是否配置 |
 | Go 构建失败 | 检查 upstream-sources/go/ 归档、SHA256 与 go.sum；不需要重新下载 music-lib |
 | KG/WY 构建卡在依赖安装 | 检查服务器镜像仓库、npm/pnpm 依赖源网络和 DNS；本地源码备份不含 JS 全部传递依赖 |
-| 原版文档打不开 | 确认 KG/WY 容器健康、/upstream-docs 路径可访问；文档正文依赖运行中的对应引擎，Docsify 核心资源已本地化 |
+| 原版文档打不开 | 确认 KG/KG Lite/WY 容器健康、/upstream-docs 路径可访问；文档正文依赖运行中的对应引擎，Docsify 核心资源已本地化 |
 | 热搜、搜索等上游失败 | 检查引擎到对应音乐平台的网络、上游业务状态与账号权限，不等于 Docker 部署失败 |
 | Cookie 无法解密 | 核对是否误更换 COOKIE_ENCRYPTION_KEY，恢复原密钥 |
 
@@ -280,3 +286,15 @@ docker compose -p music-service ps
 浏览器访问 http://192.168.9.18:3200/ 。
 
 本指南依据当前仓库配置编写，服务器 192.168.9.18 的实际端口、环境和 Docker 部署状态仍需手动确认。
+
+## 11. 已有部署增加 KG Lite
+
+上传并解压本版本源码、沿用原 .env 和 Compose 项目名，然后：
+
+```bash
+docker compose -p music-service config --quiet
+docker compose -p music-service up -d --build music-service music-kg-lite
+docker compose -p music-service ps
+```
+
+普通 KG 不需修改 platform，也无需复制源码。两个服务共享原版 Dockerfile 和归档，概念版容器使用 platform=lite、内部端口 3204。Admin 的 Cookie 平台选酷狗，适配器选 kg-lite 单独配置，原版文档选择酷狗概念版。

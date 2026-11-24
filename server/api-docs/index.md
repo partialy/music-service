@@ -145,6 +145,7 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
 | :--- | :--- | :--- | :--- | :--- |
 | KG 引擎状态 | GET | /api/v1/admin/music/engine/kg | 网关 | [查看文档](admin/music/music-engine-kg.md) |
+| KG Lite 引擎状态 | GET | /api/v1/admin/music/engine/kg-lite | 网关 | [查看文档](admin/music/music-engine-kg-lite.md) |
 
 ### WY 引擎管理（admin/music）
 
@@ -406,3 +407,76 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | 首页横幅 | GET | /api/v1/proxy/wy/banner | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-banner.md) |
 | 推荐歌单 | GET | /api/v1/proxy/wy/personalized | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-personalized.md) |
 | 推荐新歌 | GET | /api/v1/proxy/wy/personalized/newsong | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-personalized-newsong.md) |
+
+### 酷狗概念版 JS 直连（client/music-kg-lite）
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 歌曲/歌单/歌手搜索 | GET | /api/v1/kg-lite/search | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-search.md) |
+| 热搜 | GET | /api/v1/kg-lite/search/hot | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-search-hot.md) |
+| 默认搜索词 | GET | /api/v1/kg-lite/search/default | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-search-default.md) |
+| 搜索建议 | GET | /api/v1/kg-lite/search/suggest | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-search-suggest.md) |
+| 歌词搜索 | GET | /api/v1/kg-lite/search/lyric | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-search-lyric.md) |
+| 歌词详情 | GET | /api/v1/kg-lite/lyric | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-lyric.md) |
+| 专辑信息 | GET | /api/v1/kg-lite/album | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-album.md) |
+| 专辑详情 | GET | /api/v1/kg-lite/album/detail | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-album-detail.md) |
+| 专辑歌曲 | GET | /api/v1/kg-lite/album/songs | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-album-songs.md) |
+| 歌手详情 | GET | /api/v1/kg-lite/artist/detail | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-artist-detail.md) |
+| 歌手专辑 | GET | /api/v1/kg-lite/artist/albums | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-artist-albums.md) |
+| 歌手单曲 | GET | /api/v1/kg-lite/artist/audios | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-artist-audios.md) |
+| 歌手列表 | GET | /api/v1/kg-lite/artist/lists | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-artist-lists.md) |
+| 歌单详情 | GET | /api/v1/kg-lite/playlist/detail | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-playlist-detail.md) |
+| 歌单曲目 | GET | /api/v1/kg-lite/playlist/track/all | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-playlist-track-all.md) |
+| 歌单分类 | GET | /api/v1/kg-lite/playlist/tags | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-playlist-tags.md) |
+| 相似歌单 | GET | /api/v1/kg-lite/playlist/similar | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-playlist-similar.md) |
+| 推荐及分类歌单 | GET | /api/v1/kg-lite/top/playlist | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-top-playlist.md) |
+| 新碟上架 | GET | /api/v1/kg-lite/top/album | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-top-album.md) |
+| 新歌速递 | GET | /api/v1/kg-lite/top/song | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-top-song.md) |
+| 排行榜列表 | GET | /api/v1/kg-lite/rank/list | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-rank-list.md) |
+| 排行榜详情 | GET | /api/v1/kg-lite/rank/info | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-rank-info.md) |
+| 排行榜曲目 | GET | /api/v1/kg-lite/rank/audio | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-rank-audio.md) |
+| 排行榜推荐 | GET | /api/v1/kg-lite/rank/top | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-rank-top.md) |
+| 音乐相关信息 | GET | /api/v1/kg-lite/audio | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-audio.md) |
+| 歌手专辑图片 | GET | /api/v1/kg-lite/images | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-images.md) |
+| 歌手图片 | GET | /api/v1/kg-lite/images/audio | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-images-audio.md) |
+| 歌曲评论 | GET | /api/v1/kg-lite/comment/music | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-comment-music.md) |
+| 专辑评论 | GET | /api/v1/kg-lite/comment/album | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-comment-album.md) |
+| 歌单评论 | GET | /api/v1/kg-lite/comment/playlist | 无需鉴权 | [查看文档](client/music-kg-lite/kg-lite-comment-playlist.md) |
+| 本人歌单 | GET | /api/v1/kg-lite/user/playlist | 本人授权凭据 | [查看文档](client/music-kg-lite/kg-lite-user-playlist.md) |
+| 本人收藏歌单曲目 | GET | /api/v1/kg-lite/playlist/track/all/new | 本人授权凭据 | [查看文档](client/music-kg-lite/kg-lite-playlist-track-all-new.md) |
+| 授权歌曲地址 | GET | /api/v1/kg-lite/song/url | 本人授权凭据 | [查看文档](client/music-kg-lite/kg-lite-song-url.md) |
+
+### 酷狗概念版 JS 托管代理（client/music-proxy）
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 歌曲/歌单/歌手搜索 | GET | /api/v1/proxy/kg-lite/search | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-search.md) |
+| 热搜 | GET | /api/v1/proxy/kg-lite/search/hot | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-search-hot.md) |
+| 默认搜索词 | GET | /api/v1/proxy/kg-lite/search/default | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-search-default.md) |
+| 搜索建议 | GET | /api/v1/proxy/kg-lite/search/suggest | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-search-suggest.md) |
+| 歌词搜索 | GET | /api/v1/proxy/kg-lite/search/lyric | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-search-lyric.md) |
+| 歌词详情 | GET | /api/v1/proxy/kg-lite/lyric | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-lyric.md) |
+| 专辑信息 | GET | /api/v1/proxy/kg-lite/album | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-album.md) |
+| 专辑详情 | GET | /api/v1/proxy/kg-lite/album/detail | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-album-detail.md) |
+| 专辑歌曲 | GET | /api/v1/proxy/kg-lite/album/songs | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-album-songs.md) |
+| 歌手详情 | GET | /api/v1/proxy/kg-lite/artist/detail | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-artist-detail.md) |
+| 歌手专辑 | GET | /api/v1/proxy/kg-lite/artist/albums | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-artist-albums.md) |
+| 歌手单曲 | GET | /api/v1/proxy/kg-lite/artist/audios | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-artist-audios.md) |
+| 歌手列表 | GET | /api/v1/proxy/kg-lite/artist/lists | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-artist-lists.md) |
+| 歌单详情 | GET | /api/v1/proxy/kg-lite/playlist/detail | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-playlist-detail.md) |
+| 歌单曲目 | GET | /api/v1/proxy/kg-lite/playlist/track/all | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-playlist-track-all.md) |
+| 歌单分类 | GET | /api/v1/proxy/kg-lite/playlist/tags | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-playlist-tags.md) |
+| 相似歌单 | GET | /api/v1/proxy/kg-lite/playlist/similar | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-playlist-similar.md) |
+| 推荐及分类歌单 | GET | /api/v1/proxy/kg-lite/top/playlist | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-top-playlist.md) |
+| 新碟上架 | GET | /api/v1/proxy/kg-lite/top/album | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-top-album.md) |
+| 新歌速递 | GET | /api/v1/proxy/kg-lite/top/song | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-top-song.md) |
+| 排行榜列表 | GET | /api/v1/proxy/kg-lite/rank/list | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-rank-list.md) |
+| 排行榜详情 | GET | /api/v1/proxy/kg-lite/rank/info | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-rank-info.md) |
+| 排行榜曲目 | GET | /api/v1/proxy/kg-lite/rank/audio | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-rank-audio.md) |
+| 排行榜推荐 | GET | /api/v1/proxy/kg-lite/rank/top | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-rank-top.md) |
+| 音乐相关信息 | GET | /api/v1/proxy/kg-lite/audio | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-audio.md) |
+| 歌手专辑图片 | GET | /api/v1/proxy/kg-lite/images | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-images.md) |
+| 歌手图片 | GET | /api/v1/proxy/kg-lite/images/audio | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-images-audio.md) |
+| 歌曲评论 | GET | /api/v1/proxy/kg-lite/comment/music | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-comment-music.md) |
+| 专辑评论 | GET | /api/v1/proxy/kg-lite/comment/album | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-comment-album.md) |
+| 歌单评论 | GET | /api/v1/proxy/kg-lite/comment/playlist | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-comment-playlist.md) |

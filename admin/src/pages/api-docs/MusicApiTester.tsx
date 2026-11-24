@@ -12,9 +12,9 @@ interface TestResponse {
 
 export function canTryMusic(doc: ApiDocDetail): boolean {
   if (/^\/api\/v1\/wy\/(?:user\/playlist|song\/url(?:\/v1)?)$/.test(doc.path)) return false;
-  if (/^\/api\/v1\/kg\/(?:user\/playlist|playlist\/track\/all\/new|song\/url)$/.test(doc.path)) return false;
-  return ['GET', 'POST'].includes(doc.method) && /^client\/music-(lib|kg|wy|proxy)\//.test(doc.docPath) &&
-    /^\/api\/v1\/(?:proxy\/)?(?:lib|kg|wy)\/[a-z0-9]+(?:\/[a-z0-9]+)*$/.test(doc.path);
+  if (/^\/api\/v1\/(?:kg|kg-lite)\/(?:user\/playlist|playlist\/track\/all\/new|song\/url)$/.test(doc.path)) return false;
+  return ['GET', 'POST'].includes(doc.method) && /^client\/music-(lib|kg|kg-lite|wy|proxy)\//.test(doc.docPath) &&
+    /^\/api\/v1\/(?:proxy\/)?(?:lib|kg|kg-lite|wy)\/[a-z0-9]+(?:\/[a-z0-9]+)*$/.test(doc.path);
 }
 
 export function MusicApiTester({ doc }: { doc: ApiDocDetail }) {

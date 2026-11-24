@@ -1,6 +1,6 @@
 # music-service
 
-NodeBase Server / Admin + 独立原生 Go music-lib 服务。Go 已接入 13 个音源，KG 独立 JS 已接入（KuGouMusicApi 1.6.3）；WY 独立 JS 已接入（NeteaseCloudMusicApi 4.34.1）。上游版本 v1.1.3-0.20261122145328-3c48a6bb2394。
+NodeBase Server / Admin + 独立原生 Go music-lib 服务。Go 已接入 13 个音源，KG 独立 JS 已接入（KuGouMusicApi 1.6.3）；WY 独立 JS 已接入（NeteaseCloudMusicApi 4.34.1）；KG Lite 独立概念版复用 KG 1.6.3，platform=lite。上游版本 v1.1.3-0.20261122145328-3c48a6bb2394。
 
 ## Docker Compose
 
@@ -10,9 +10,9 @@ NodeBase Server / Admin + 独立原生 Go music-lib 服务。Go 已接入 13 个
 2. docker compose up -d --build
 3. http://127.0.0.1:3200/ 进入 Admin，接口文档页面可试调 GET/POST 音乐 API。
 
-只发布 Node 3200，默认绑定 127.0.0.1；Go 内部地址 http://music-go:3201，KG 内部地址 http://music-kg:3202，WY 内部地址 http://music-wy:3203。需要远程访问时设置 MUSIC_SERVICE_BIND，并通过可信网关鉴权，尤其 /api/v1/admin 不可直接暴露公网。数据库保存在 music-data 命名卷。不要随意 docker compose down -v。
+只发布 Node 3200，默认绑定 127.0.0.1；Go 内部地址 http://music-go:3201，KG 内部地址 http://music-kg:3202，WY 内部地址 http://music-wy:3203，KG Lite 内部地址 http://music-kg-lite:3204。需要远程访问时设置 MUSIC_SERVICE_BIND，并通过可信网关鉴权，尤其 /api/v1/admin 不可直接暴露公网。数据库保存在 music-data 命名卷。不要随意 docker compose down -v。
 
-独立升级 Go：docker compose up -d --build --no-deps music-go；独立升级 KG：docker compose up -d --build --no-deps music-kg；独立升级 WY：docker compose up -d --build --no-deps music-wy。
+独立升级 Go：docker compose up -d --build --no-deps music-go；独立升级 KG：docker compose up -d --build --no-deps music-kg；独立升级 WY：docker compose up -d --build --no-deps music-wy；独立升级 KG Lite：docker compose up -d --build --no-deps music-kg-lite。
 
 ## 本地开发
 Go 1.25+、Node 22+。分别启动：
@@ -26,10 +26,11 @@ Go 1.25+、Node 22+。分别启动：
 ## 接口与验证
 - /api/v1/kg/**：独立 KG 原版 HTTP；/api/v1/proxy/kg/**：受控只读代理，使用 kg/adapter=kg 独立凭据。自身账号接口及授权音频仅直连，不允许共享凭据。
 - /api/v1/wy/**：独立 WY 原版 HTTP；/api/v1/proxy/wy/**：受控只读代理，使用 wy/adapter=wy 专属凭据。
+- /api/v1/kg-lite/**：独立酷狗概念版原生 HTTP；/api/v1/proxy/kg-lite/**：受控托管代理，使用 kg/adapter=kg-lite 专属凭据，不回退普通 KG 或 Go。
 - /api/v1/lib/platform/list：平台和支持动作。
 - /api/v1/lib/**：直连原生业务；/api/v1/proxy/lib/**：受控托管凭据代理。
 - 接口目录 server/api-docs/index.md，模型约定 server/api-docs/client/music-lib/README.md。
-- Go、KG 或 WY 引擎离线时相应音乐接口 503，NodeBase 管理和健康接口仍可用。
+- Go、KG、KG Lite 或 WY 引擎离线时相应音乐接口 503，NodeBase 管理和健康接口仍可用。
 - go test ./...（music-engine）；npm run smoke --prefix server；npm run typecheck --prefix admin。
 - Go 运行时可设置 MUSIC_GO_URL、MUSIC_GO_TOKEN，再运行 node server/scripts/go-live-smoke.cjs（先编译 server）。
 
@@ -48,4 +49,10 @@ upstream-sources/ 跟踪三个上游当前固定版原始归档（另含 Go x/te
 
 ## 原版接口文档
 
-Admin 侧栏原版接口文档（/upstream-api-docs），可切换 WY/KG 和原版首页/文档、刷新、新窗口打开。开发环境 5200 由 Vite 代理，生产 3200 由 Node 同源提供。/upstream-docs/wy/ 和 /upstream-docs/kg/ 对应原版首页，其 docs/ 对应内置原版文档。Node 只转发固定静态资源，原版示例的已公开查询使用统一 API，其他内部演示不开放。Docsify 4.13.1 本地资源，保留原版 Markdown 和 Vue 主题，不加载第三方脚本、Service Worker 或远程字体；外部图徽可能不显示。两个子服务无需额外发布端口。
+Admin 侧栏原版接口文档（/upstream-api-docs），可切换 WY/KG/KG Lite 和原版首页/文档、刷新、新窗口打开。开发环境 5200 由 Vite 代理，生产 3200 由 Node 同源提供。/upstream-docs/wy/、/upstream-docs/kg/ 和 /upstream-docs/kg-lite/ 对应原版首页，其 docs/ 对应内置原版文档。Node 只转发固定静态资源，原版示例的已公开查询使用统一 API，其他内部演示不开放。Docsify 4.13.1 本地资源，保留原版 Markdown 和 Vue 主题，不加载第三方脚本、Service Worker 或远程字体；外部图徽可能不显示。三个 JS 子服务无需额外发布端口。
+
+## 酷狗概念版（KG Lite）
+
+使用与 music-kg 完全相同的 Dockerfile 及原版归档，独立进程启动：HOST=0.0.0.0、PORT=3204、platform=lite。普通版仍为 platform=""，两者不共用托管 Cookie；模块日志分别为 kg、kg-lite，平台均为 kg。概念版 33 个直连及 30 个托管代理路由复用同一白名单，实际业务能力取决于概念版上游。
+
+已有部署更新代码后执行 docker compose -p music-service up -d --build music-service music-kg-lite 即可，无需修改已有 .env 或重建其他引擎。MUSIC_KG_LITE_TIMEOUT_MS 可选，默认 30000；本地开发使用 MUSIC_KG_LITE_URL=http://127.0.0.1:3204，并在独立终端设置 platform=lite、PORT=3204 启动 music-kg/bootstrap.cjs。
