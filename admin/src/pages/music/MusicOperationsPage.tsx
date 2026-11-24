@@ -74,7 +74,7 @@ export function MusicOperationsPage() {
   return <main className="dashboard-page">
     <header className="dashboard-header">
       <h1>{leaf}</h1>
-      <Space><Link to="/api-docs?doc=client%2Fmusic-lib%2Fsong-search.md">接口文档与试调</Link><Button onClick={refresh} loading={loading}>刷新</Button></Space>
+      <Space><Link to="/api-docs?doc=client%2Fmusic-kg%2Fsearch.md">接口文档与试调</Link><Button onClick={refresh} loading={loading}>刷新</Button></Space>
     </header>
     <Tabs activeKey={tab} items={tabs} onChange={(key) => { setTab(key); setPage(1); }} />
       {error && <Alert showIcon type="error" message={error} />}
@@ -117,7 +117,7 @@ export function MusicOperationsPage() {
             { title: '状态', dataIndex: 'enabled', render: (enabled: number) => <Tag color={enabled ? 'green' : 'default'}>{enabled ? '启用' : '停用'}</Tag> },
             { title: '更新时间', dataIndex: 'updated_at', render: date },
             { title: '操作', render: (_, r: CookieRow) => <Space>
-              <Button size="small" disabled={!r.enabled} onClick={() => void mutate('/credentials/' + r.platform + '/test' + suffix(r.adapter), { method: 'POST' })}>检测</Button>
+              <Button size="small" disabled={!r.enabled || r.platform !== 'kg' || r.adapter === 'lib'} onClick={() => void mutate('/credentials/' + r.platform + '/test' + suffix(r.adapter), { method: 'POST' })}>检测</Button>
               <Button size="small" disabled={!r.enabled} onClick={() => void mutate('/credentials/' + r.platform + suffix(r.adapter), { method: 'DELETE' })}>停用</Button>
             </Space> }]} />
       </Space>}

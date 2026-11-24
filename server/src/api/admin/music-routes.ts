@@ -3,8 +3,8 @@ import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import { ApiError, respond } from '../types';
 import type { CredentialStore } from '../../modules/platform-credentials/store';
-import { isPlatform } from '../../modules/lib/platform-registry';
-import { callPlatform } from '../../modules/lib/gateway';
+import { isPlatform } from '../../modules/music/platforms';
+import { callKg } from '../../modules/kg/gateway';
 
 const filters = z.object({
   from: z.coerce.number().int().nonnegative().optional(),
@@ -33,8 +33,9 @@ export function createMusicAdminRoutes(db: Database.Database, credentials: Crede
   });
   router.post('/credentials/:platform/test', async (req, res) => {
     const { platform, adapter } = credentialTarget(req.params.platform, req.query.adapter);
-    const cookie = credentials.read(platform, adapter || 'lib');
-    const result = await callPlatform(platform, '/song/search', { keyword: 'music' }, cookie, timeout);
+    if (platform !== 'kg' || adapter === 'lib') throw new ApiError(503, 'server', 'Music engine is not connected');
+    const cookie = credentials.read(platform, adapter);
+    const result = await callKg('/search', { keywords: 'music', type: 'song' }, cookie, timeout);
     respond(res, result.status, result.outcome, result.outcome === 'success' ? 'Upstream reachable' : 'Upstream rejected the request', null);
   });
   router.get(['/music/overview', '/music/errors', '/music/requests'], (req, res) => {
