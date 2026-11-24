@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { searchSodaTrack } from './soda-search';
 import { ApiError } from '../../api/types';
 import { callKg } from '../kg/gateway';
 import { record, upstreamResult, type Cookies, type Inputs, type Result } from '../music/types';
@@ -127,10 +128,12 @@ async function callSoda(action: MusicAction, input: Inputs, cookies: Cookies, ti
       search_method: 'input', debug_params: '', from_search_id: '', search_scene: '',
       aid: '386088', device_platform: 'web', channel: 'pc_web',
     });
-    const result = await requestPlatform(target, cookies, timeout, headers);
+    const web = () => requestPlatform(target, cookies, timeout, headers);
+    if (action === '/song/search') return searchSodaTrack(id, offset, limit, cookies, timeout, web, requestPlatform);
+    const result = await web();
     if (result.outcome !== 'success' || Array.isArray(record(result.data).result_groups)) return result;
     if (result.data === null || (typeof result.data === 'string' && !result.data.trim())) {
-      throw new ApiError(502, 'upstream', 'Soda Web search returned an empty response');
+      throw new ApiError(502, 'upstream', 'Soda playlist search returned an empty response');
     }
     return { ...result, outcome: 'upstream' };
   }

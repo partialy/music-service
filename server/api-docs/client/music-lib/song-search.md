@@ -12,7 +12,7 @@ GET /api/v1/lib/song/search?platform=wy&keyword=晴天
 
 响应遵循 `{ code, msg, data, success }`，业务结果位于 `data`。
 
-汽水使用 `platform=soda`，可用 `offset` 和 `limit`。当前使用汽水 Web 搜索，上游返回空回包时返回 HTTP 502 并注明原因。原始回包缺少结果结构时标记业务失败并保留回包。Go 上游的搜索还包含其他回退路径。Apple 使用 `platform=apple`，可选两位地区码 `country`（默认 US）和 `limit`。
+汽水使用 `platform=soda`，可用 `offset` 和 `limit`。依次尝试配置的授权 PC 搜索服务、Web、Android。任一分支返回有效结果即透传其原始 JSON，空结果属于成功。各路径均失败时返回 HTTP 502，消息按分支列出失败原因。PC 分支由部署侧提供授权搜索服务，默认跳过。Apple 使用 `platform=apple`，可选两位地区码 `country`（默认 US）和 `limit`。
 
 ```http
 GET /api/v1/lib/song/search?platform=apple&keyword=hello&country=US

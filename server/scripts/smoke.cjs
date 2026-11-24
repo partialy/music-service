@@ -1,3 +1,4 @@
+const { searchSodaTrack } = require('../dist/modules/lib/soda-search');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { createApp } = require('../dist/app');
@@ -36,6 +37,10 @@ async function smoke() {
     }
     if (target.hostname === 'api.qishui.com') {
       if (target.searchParams.get('q') === 'empty') return new Response('');
+      if (target.searchParams.get('q') === 'mobile-only') {
+        if (target.pathname.includes('/pc/')) return new Response('');
+        return Response.json({ status_code: 0, result_groups: [{ data: [] }] });
+      }
       return Response.json({ result_groups: [] });
     }
     const failed = String(url).includes('failure');
@@ -120,8 +125,37 @@ async function smoke() {
     const sodaEmpty = await request('/lib/song/search?platform=soda&keyword=empty');
     assert.equal(sodaEmpty.status, 502);
     assert.deepEqual(sodaEmpty.body, {
-      code: -1, msg: 'Soda Web search returned an empty response', data: null, success: false,
+      code: -1, msg: 'Soda track search failed (web: empty response; android: empty response)', data: null, success: false,
     });
+    const android = await request('/lib/song/search?platform=soda&keyword=mobile-only&offset=20&limit=10');
+    assert.equal(android.body.success, true);
+    assert.deepEqual(android.body.data, { status_code: 0, result_groups: [{ data: [] }] });
+    assert.equal(new URL(requests.at(-2).url).pathname, '/luna/pc/search/track');
+    const androidUrl = new URL(requests.at(-1).url);
+    assert.equal(androidUrl.pathname, '/luna/search/track');
+    assert.equal(androidUrl.searchParams.get('cursor'), '20');
+    assert.equal(androidUrl.searchParams.get('count'), '10');
+    const pcBody = { status_code: 0, result_groups: [] };
+    const pc = await searchSodaTrack('fixture', 0, 20, { caller: 'cookie' }, 1000,
+      () => assert.fail('PC success should stop the fallback'),
+      async (url, cookies) => {
+        assert.equal(url.origin, 'https://pc.example');
+        assert.deepEqual(cookies, {});
+        return { status: 200, data: pcBody, outcome: 'success' };
+      },
+      { SODA_PC_SEARCH_URL: 'https://pc.example/search' });
+    assert.deepEqual(pc.data, pcBody);
+    const chain = [];
+    await searchSodaTrack('fixture', 0, 20, {}, 1000,
+      async () => { chain.push('web'); return { status: 200, data: 'invalid', outcome: 'success' }; },
+      async (url) => {
+        chain.push(url.hostname);
+        return url.hostname === 'pc.example'
+          ? { status: 200, data: { status_code: 7 }, outcome: 'upstream' }
+          : { status: 200, data: { result_groups: [] }, outcome: 'success' };
+      },
+      { SODA_PC_SEARCH_URL: 'https://pc.example/search' });
+    assert.deepEqual(chain, ['pc.example', 'web', 'api.qishui.com']);
     console.log('Smoke passed: health, 240 module imports, raw payloads, proxy Cookie lifecycle and analytics');
   } finally {
     global.fetch = nativeFetch;
