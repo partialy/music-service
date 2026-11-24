@@ -65,9 +65,20 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
   });
   app.use('/api/v1', requestLogger(db));
   app.use('/api/v1', requestLogMiddleware(services.systemConfig, db));
+  const adminOrigins = new Set([config.adminOrigin]);
+  if (config.nodeEnv === 'development') {
+    const configuredOrigin = new URL(config.adminOrigin);
+    const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
+    if (loopbackHosts.includes(configuredOrigin.hostname)) {
+      for (const hostname of loopbackHosts) {
+        configuredOrigin.hostname = hostname;
+        adminOrigins.add(configuredOrigin.origin);
+      }
+    }
+  }
   const adminCors = cors({
     origin(origin, callback) {
-      if (!origin || origin === config.adminOrigin) return callback(null, true);
+      if (!origin || adminOrigins.has(origin)) return callback(null, true);
       callback(new ApiError(403, ApiCode.Failure, '跨域来源未被允许'));
     },
   });
@@ -107,8 +118,8 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
 
   const adminIndex = path.join(config.adminDir, 'index.html');
   if (fs.existsSync(adminIndex)) {
-    app.use('/admin', express.static(config.adminDir));
-    app.get('/admin/{*route}', (req, res, next) => {
+    app.use(express.static(config.adminDir));
+    app.get('/{*route}', (req, res, next) => {
       if (path.extname(req.path)) return next();
       return res.sendFile(adminIndex);
     });

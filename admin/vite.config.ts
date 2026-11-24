@@ -6,7 +6,6 @@ import path from 'path';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
-  base: '/admin/',
   plugins: [react()],
   resolve: {
     alias: {
@@ -31,7 +30,7 @@ export default defineConfig(({ mode }) => {
     proxy: {
       '/api/v1': {
         target: env.SERVER_PROXY_TARGET || 'http://127.0.0.1:3200',
-        changeOrigin: true,
+        changeOrigin: false,
       },
     },
   },

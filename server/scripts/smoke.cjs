@@ -25,6 +25,18 @@ async function smoke() {
     return { status: response.status, body: await response.json() };
   }
   try {
+    const localhost = { Origin: 'http://localhost:5200', 'Content-Type': 'application/json' };
+    const menus = await request('/admin/menus');
+    assert.ok(menus.body.success);
+    const savedMenus = await request('/admin/menus', {
+      method: 'PUT', headers: localhost, body: JSON.stringify({ items: menus.body.data }),
+    });
+    assert.equal(savedMenus.status, 200);
+    assert.equal(savedMenus.body.success, true);
+    const rejectedOrigin = await request('/admin/menus', {
+      method: 'PUT', headers: { ...localhost, Origin: 'https://unrelated.example' }, body: '{}',
+    });
+    assert.equal(rejectedOrigin.status, 403);
     assert.equal(Object.keys(kgRoutes).length, 240);
     for (const name of Object.values(kgRoutes)) {
       assert.equal(typeof require('../dist/modules/kg/legacy/module/' + name), 'function', name);
