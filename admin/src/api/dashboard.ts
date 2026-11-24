@@ -7,6 +7,13 @@ export interface VisitTrendPoint {
 }
 
 
+export interface RequestSuccessPoint {
+  hour: number;
+  total: number;
+  succeeded: number;
+  successRate: number | null;
+}
+
 export interface DashboardData {
   visits: {
     today: number;
@@ -18,6 +25,7 @@ export interface DashboardData {
   requestLogs: {
     total: number;
     successRate: number | null;
+    successTrend24: RequestSuccessPoint[];
     sources: Array<{ name: string; count: number }>;
     topPaths: Array<{ path: string; count: number }>;
   };
@@ -34,6 +42,21 @@ function parseTrend(value: unknown): VisitTrendPoint[] {
       throw new Error('访问趋势数据格式异常');
     }
     return { day: item.day, visits: item.visits };
+  });
+}
+
+function parseSuccessTrend(value: unknown): RequestSuccessPoint[] {
+  // A frontend deployed before its corresponding backend should keep the rest of the dashboard usable.
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error('接口成功率趋势数据格式异常');
+  return value.map((item: unknown) => {
+    if (!isRecord(item) || typeof item.hour !== 'number' || !Number.isFinite(item.hour) ||
+      typeof item.total !== 'number' || typeof item.succeeded !== 'number' ||
+      (item.successRate !== null && (typeof item.successRate !== 'number' || !Number.isFinite(item.successRate) ||
+        item.successRate < 0 || item.successRate > 100))) {
+      throw new Error('接口成功率趋势数据格式异常');
+    }
+    return { hour: item.hour, total: item.total, succeeded: item.succeeded, successRate: item.successRate };
   });
 }
 
@@ -74,6 +97,7 @@ function parseDashboard(value: unknown): DashboardData {
     },
     requestLogs: {
       total: requestLogs.total, successRate: requestLogs.successRate,
+      successTrend24: parseSuccessTrend(requestLogs.successTrend24),
       sources: parseSources(requestLogs.sources), topPaths: parseTopPaths(requestLogs.topPaths),
     },
   };

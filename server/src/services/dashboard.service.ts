@@ -8,7 +8,7 @@ export class DashboardService {
     const now = new Date();
     return {
       visits: this.visits.summary(now),
-      requestLogs: this.requestLogs.dashboard(new Date(`${daysAgo(now, 6)}T00:00:00.000Z`).toISOString()),
+      requestLogs: this.requestLogs.dashboard(new Date(`${daysAgo(now, 6)}T00:00:00.000Z`).toISOString(), now),
     };
   }
 }

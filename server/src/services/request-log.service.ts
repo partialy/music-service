@@ -31,8 +31,8 @@ export class RequestLogService {
     return this.repository.list(query);
   }
 
-  dashboard(since: string) {
-    return this.repository.dashboard(since);
+  dashboard(since: string, now = new Date()) {
+    return this.repository.dashboard(since, now);
   }
 
   cleanup(input: z.infer<typeof requestLogCleanupSchema>) {

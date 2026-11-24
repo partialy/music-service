@@ -180,3 +180,6 @@
   .dashboard-donut-wrap { flex: none; }
   .dashboard-source-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
 }
+
+.dashboard-chart-legend .green::before { background: #16a34a; }
+.dashboard-success-panel .dashboard-panel-icon { color: #16a34a; background: #ecfdf3; }

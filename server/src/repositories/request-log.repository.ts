@@ -44,7 +44,15 @@ export interface RequestLogItem {
 
 export type RequestLogPage = PageResult<RequestLogItem>;
 
+export interface RequestSuccessPoint {
+  hour: number;
+  total: number;
+  succeeded: number;
+  successRate: number | null;
+}
+
 export interface RequestLogDashboard {
+  successTrend24: RequestSuccessPoint[];
   total: number;
   successRate: number | null;
   sources: Array<{ name: string; count: number }>;
@@ -109,8 +117,48 @@ export class RequestLogRepository {
     `).run(count).changes;
   }
 
-  dashboard(since: string): RequestLogDashboard {
-    if (!this.exists()) return { total: 0, successRate: null, sources: [], topPaths: [] };
+  /** Current hour and previous 23 calendar hours, using epoch timestamps. */
+  successTrend24(now: Date): RequestSuccessPoint[] {
+    const hourMs = 3_600_000;
+    const end = now.getTime();
+    const start = Math.floor(end / hourMs) * hourMs - 23 * hourMs;
+    const buckets = Array.from({ length: 24 }, (_, i) => ({
+      hour: start + i * hourMs, total: 0, succeeded: 0,
+    }));
+    type Count = { hour: number; total: number; succeeded: number };
+    const rows: Count[] = [];
+    if (this.exists()) {
+      rows.push(...this.db.prepare(`
+        SELECT CAST(strftime('%s', time) AS INTEGER) / 3600 * 3600000 AS hour,
+          COUNT(*) AS total, SUM(CASE WHEN status < 400 THEN 1 ELSE 0 END) AS succeeded
+        FROM request_log
+        WHERE time >= ? AND time <= ?
+          AND path NOT IN ('/api/v1/request-logs', '/api/v1/admin/request-logs', '/api/v1/admin/home')
+        GROUP BY hour
+      `).all(new Date(start).toISOString(), now.toISOString()) as Count[]);
+    }
+    // Music requests are deliberately excluded from request_log and recorded separately.
+    rows.push(...this.db.prepare(`
+      SELECT created_at / 3600000 * 3600000 AS hour,
+        COUNT(*) AS total, SUM(CASE WHEN status < 400 THEN 1 ELSE 0 END) AS succeeded
+      FROM request_logs WHERE created_at >= ? AND created_at <= ? GROUP BY hour
+    `).all(start, end) as Count[]);
+    for (const row of rows) {
+      const bucket = buckets[(row.hour - start) / hourMs];
+      if (bucket) {
+        bucket.total += row.total;
+        bucket.succeeded += row.succeeded;
+      }
+    }
+    return buckets.map(bucket => ({
+      ...bucket,
+      successRate: bucket.total ? Math.round(bucket.succeeded / bucket.total * 1000) / 10 : null,
+    }));
+  }
+
+  dashboard(since: string, now = new Date()): RequestLogDashboard {
+    const successTrend24 = this.successTrend24(now);
+    if (!this.exists()) return { total: 0, successRate: null, sources: [], topPaths: [], successTrend24 };
 
     const filter = "time >= ? AND path NOT IN ('/api/v1/request-logs', '/api/v1/admin/request-logs', '/api/v1/admin/home')";
     const totals = this.db.prepare(`
@@ -138,7 +186,7 @@ export class RequestLogRepository {
     return {
       total: totals.total,
       successRate: totals.total ? Math.round((totals.success ?? 0) / totals.total * 1000) / 10 : null,
-      sources, topPaths,
+      sources, topPaths, successTrend24,
     };
   }
 

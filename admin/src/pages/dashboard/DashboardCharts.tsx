@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  Area, AreaChart, CartesianGrid, Cell, Pie, PieChart,
+  Area, AreaChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { ArrowUpRight, BarChart3, Globe2 } from 'lucide-react';
+import { ArrowUpRight, BarChart3, Globe2, Activity } from 'lucide-react';
 import type { DashboardData } from '../../api/dashboard';
 
 const tooltipStyle = {
@@ -30,6 +30,10 @@ export function DashboardCharts({ data }: { data: DashboardData }) {
   const [period, setPeriod] = useState<'7d' | '30d'>('7d');
   const trend = (period === '7d' ? data.visits.trend7 : data.visits.trend30)
     .map((point) => ({ ...point, label: point.day.slice(5) }));
+  const successTrend = data.requestLogs.successTrend24;
+  const hourLabel = (hour: number) => new Date(hour).toLocaleTimeString('zh-CN', {
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  });
   const sources = data.requestLogs.sources.map((source, index) => ({
     ...source, color: sourceColors[index % sourceColors.length],
   }));
@@ -64,6 +68,30 @@ export function DashboardCharts({ data }: { data: DashboardData }) {
         </div>
       </article>
 
+      <article className="dashboard-panel dashboard-success-panel">
+        <ChartHeading icon={<Activity size={18} />} title="接口成功率" subtitle="最近 24 小时 · 每小时统计" />
+        <div className="dashboard-chart-legend"><span className="green">HTTP 成功率</span></div>
+        <div className="dashboard-chart-area">
+          <ResponsiveContainer width="100%" height={278}>
+            <LineChart data={successTrend} margin={{ top: 10, right: 8, bottom: 0, left: -10 }}>
+              <CartesianGrid stroke="#edf1f6" strokeDasharray="4 4" vertical={false} />
+              <XAxis dataKey="hour" tickFormatter={hourLabel} minTickGap={18} axisLine={false}
+                tickLine={false} tick={{ fill: '#94a3b8', fontSize: 11 }} dy={10} />
+              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={value => value + '%'}
+                axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 11 }} />
+              <Tooltip contentStyle={tooltipStyle} filterNull={false}
+                labelFormatter={label => new Date(Number(label)).toLocaleString('zh-CN', { hour12: false })}
+                formatter={(value, _name, item) => {
+                  const point = item.payload as (typeof successTrend)[number] | undefined;
+                  return [value == null ? '无请求' : value + '%（' + point?.succeeded + '/' + point?.total + '）', '成功率'];
+                }} />
+              <Line type="linear" dataKey="successRate" name="成功率" stroke="#16a34a" strokeWidth={2.5}
+                dot={{ r: 2.5, fill: '#16a34a', strokeWidth: 0 }} activeDot={{ r: 5 }}
+                connectNulls={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </article>
     </section>
 
     <section className="dashboard-chart-grid dashboard-bottom-grid">
