@@ -1,0 +1,139 @@
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import express, { type Response } from 'express';
+import type { AppConfig } from '../../config/env';
+
+const docsifyRoot = path.dirname(require.resolve('docsify/package.json'));
+const assets = {
+  'assets/docsify.min.js': { file: 'lib/docsify.min.js', mime: 'application/javascript; charset=utf-8' },
+  'assets/vue.css': { file: 'lib/themes/vue.css', mime: 'text/css; charset=utf-8' },
+} as const;
+const commonFiles = { 'docs/_coverpage.md': 'text/markdown; charset=utf-8' } as const;
+const specs = {
+  wy: { title: '网易云音乐 API', version: '4.34.1', home: 'home.md',
+    repo: 'https://gitlab.com/Binaryify/NeteaseCloudMusicApi',
+    files: { ...commonFiles, 'docs/home.md': 'text/markdown; charset=utf-8',
+      'docs/favicon.ico': 'image/x-icon', 'docs/icon.png': 'image/png' },
+    examples: ['/search', '/comment/music'] },
+  kg: { title: '酷狗音乐 API', version: '1.6.3', home: 'README.md',
+    repo: 'https://github.com/MakcRe/KuGouMusicApi',
+    files: { ...commonFiles, 'docs/README.md': 'text/markdown; charset=utf-8' },
+    examples: ['/search', '/top/song'] },
+} as const;
+type Engine = keyof typeof specs;
+const prefix = '/upstream-docs/';
+const MAX_BYTES = 8 * 1024 * 1024;
+
+function htmlHeaders(res: Response, nonce: string) {
+  res.set('Content-Security-Policy', [
+    "default-src 'none'", "frame-ancestors 'self'", "sandbox allow-scripts",
+    "script-src 'nonce-" + nonce + "'", "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:", "font-src 'self' data:", "connect-src 'self'",
+    "base-uri 'none'", "form-action 'none'", "object-src 'none'", "worker-src 'none'",
+  ].join('; '));
+  res.set('X-Frame-Options', 'SAMEORIGIN');
+  res.set('Referrer-Policy', 'no-referrer');
+  res.type('html');
+}
+function assetHeaders(res: Response, mime: string) {
+  // Only known static files are CORS-readable for the opaque-origin iframe.
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.set('Content-Type', mime);
+}
+function errorPage(res: Response, status: number, title: string) {
+  htmlHeaders(res, randomBytes(16).toString('base64'));
+  res.status(status).send('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>原版文档</title><body style="font-family:sans-serif;padding:32px"><h2>' + title + '</h2><p>请确认对应子服务已启动，然后在管理端点击刷新。</p></body></html>');
+}
+async function readUpstream(url: string): Promise<Buffer> {
+  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(8000) });
+  if (!response.ok) { await response.body?.cancel(); throw new Error('Upstream document unavailable'); }
+  const reader = response.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  if (reader) try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > MAX_BYTES) { await reader.cancel(); throw new Error('Document too large'); }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  return Buffer.concat(chunks);
+}
+function stripScripts(html: string) {
+  return html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
+}
+function homeHtml(html: string, engine: Engine) {
+  const spec = specs[engine];
+  let safe = stripScripts(html);
+  safe = safe.replace(/href="([^"]*)"/gi, (_all, href: string) => {
+    if (href === '/docs' || href === '/docs/' || href === '//makcre.github.io/KuGouMusicApi/') {
+      return 'href="' + prefix + engine + '/docs/"';
+    }
+    const target = href.startsWith('./') ? href.slice(1) : href;
+    const route = target.split('?')[0] ?? '';
+    if ((spec.examples as readonly string[]).includes(route)) return 'href="/api/v1/' + engine + target + '"';
+    return 'aria-disabled="true" title="此示例未在管理端公开"';
+  });
+  if (engine === 'wy') {
+    safe = safe.replace('<span id="api-version"></span>', '<span id="api-version">v' + spec.version + '</span>');
+    safe = safe.replace('<span id="current-url"></span>', '<span id="current-url">' + prefix + engine + '/</span>');
+    let n = 0;
+    safe = safe.replace(/<li>/g, () => '<li><span class="number">' + (++n) + '.</span>');
+  }
+  return safe.replace('</head>', '<style>a[aria-disabled=true]{opacity:.5;cursor:default}</style></head>');
+}
+function docsHtml(html: string, engine: Engine, nonce: string) {
+  const spec = specs[engine];
+  const config = JSON.stringify({ name: spec.title, repo: spec.repo, coverpage: true,
+    homepage: spec.home, basePath: prefix + engine + '/docs/', executeScript: false });
+  const base = prefix + engine + '/assets/';
+  const safe = stripScripts(html)
+    .replace(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi, '')
+    .replace('</head>', '<link rel="stylesheet" href="' + base + 'vue.css"></head>');
+  return safe.replace('</html>', '<script nonce="' + nonce + '">window.$docsify=' + config +
+    '</script><script nonce="' + nonce + '" src="' + base + 'docsify.min.js"></script></html>');
+}
+
+export function upstreamDocsRouter(config: AppConfig) {
+  const router = express.Router();
+  router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  router.get(/^\/(wy|kg)$/, (req, res) => { res.redirect(308, prefix + req.params[0] + '/'); });
+  router.get(/^\/(wy|kg)\/(.*)$/, async (req, res) => {
+    const engine = req.params[0] as Engine;
+    const resource = req.params[1] ?? '';
+    const spec = specs[engine];
+    const url = engine === 'wy' ? config.musicWyUrl : config.musicKgUrl;
+    if (resource === 'docs') return res.redirect(308, prefix + engine + '/docs/');
+    const asset = assets[resource as keyof typeof assets];
+    if (Object.hasOwn(assets, resource) && asset) {
+      assetHeaders(res, asset.mime);
+      const contents = await fs.readFile(path.join(docsifyRoot, asset.file));
+      // Keep the local theme without remote Google Fonts.
+      return res.send(resource.endsWith('.css')
+        ? contents.toString('utf8').replace(/@import\s+url\([^)]*fonts\.googleapis\.com[^)]*\)\s*;?/gi, '')
+        : contents);
+    }
+    if (resource === '' || resource === 'index.html' || resource === 'docs/' || resource === 'docs/index.html') {
+      const nonce = randomBytes(16).toString('base64');
+      const isDocs = resource.startsWith('docs/');
+      try {
+        const html = (await readUpstream(url + (isDocs ? '/docs/index.html' : '/'))).toString('utf8');
+        htmlHeaders(res, nonce);
+        return res.send(isDocs ? docsHtml(html, engine, nonce) : homeHtml(html, engine));
+      } catch { return errorPage(res, 503, spec.title + ' 暂时不可用'); }
+    }
+    const files = spec.files as Record<string, string>;
+    if (!Object.hasOwn(files, resource)) return res.status(404).type('text').send('Not found');
+    try {
+      const raw = await readUpstream(url + '/' + resource);
+      assetHeaders(res, files[resource]!);
+      return res.send(raw);
+    } catch { return res.status(503).type('text').send('Upstream document unavailable'); }
+  });
+  router.use((_req, res) => res.status(404).type('text').send('Not found'));
+  return router;
+}

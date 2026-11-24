@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { upstreamDocsRouter } from './modules/music/upstream-docs';
 import { wyRouter } from './modules/music/wy-routes';
 import { WyClient } from './modules/music/wy-client';
 import { kgRouter } from './modules/music/kg-routes';
@@ -63,6 +64,7 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
   setRateLimitEnabled(config.nodeEnv !== 'development');
   if (config.trustedProxies) app.set('trust proxy', config.trustedProxies);
   app.use(helmet());
+  app.use('/upstream-docs', upstreamDocsRouter(config));
   app.get('/api/v1/health', (_req, res) => {
     const ready = services.status.isReady();
     respond(res, ready ? 200 : 503, ready ? 'success' : 'server', ready ? 'OK' : 'Unavailable',
