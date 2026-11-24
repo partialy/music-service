@@ -129,7 +129,10 @@ async function callSoda(action: MusicAction, input: Inputs, cookies: Cookies, ti
     });
     const result = await requestPlatform(target, cookies, timeout, headers);
     if (result.outcome !== 'success' || Array.isArray(record(result.data).result_groups)) return result;
-    return { ...result, status: result.data === null ? 502 : result.status, outcome: 'upstream' };
+    if (result.data === null || (typeof result.data === 'string' && !result.data.trim())) {
+      throw new ApiError(502, 'upstream', 'Soda Web search returned an empty response');
+    }
+    return { ...result, outcome: 'upstream' };
   }
   if (action === '/song/detail' || action === '/song/lyric') {
     const id = required(input, 'id');

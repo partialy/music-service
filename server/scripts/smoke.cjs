@@ -119,7 +119,9 @@ async function smoke() {
     assert.equal(sodaSearch.body.success, true);
     const sodaEmpty = await request('/lib/song/search?platform=soda&keyword=empty');
     assert.equal(sodaEmpty.status, 502);
-    assert.equal(sodaEmpty.body.success, false);
+    assert.deepEqual(sodaEmpty.body, {
+      code: -1, msg: 'Soda Web search returned an empty response', data: null, success: false,
+    });
     console.log('Smoke passed: health, 240 module imports, raw payloads, proxy Cookie lifecycle and analytics');
   } finally {
     global.fetch = nativeFetch;
