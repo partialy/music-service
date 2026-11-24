@@ -7,6 +7,14 @@ process.env.TEMP = privateTmp;
 process.env.TMP = privateTmp;
 const root = path.dirname(require.resolve('NeteaseCloudMusicApi/package.json'));
 require(path.join(root, 'util/apicache')).options({ enabled: false });
+// Outbound proxies are infrastructure configuration, not a caller-controlled network tunnel.
+const optionPath = require.resolve(path.join(root, 'util/option.js'));
+const originalOption = require(optionPath);
+require.cache[optionPath].exports = (...args) => {
+  const options = originalOption(...args);
+  delete options.proxy;
+  return options;
+};
 const logger = require(path.join(root, 'util/logger.js'));
 for (const key of ['debug', 'info', 'warn', 'error', 'success', 'critical']) {
   logger[key] = () => {};

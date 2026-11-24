@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { upstreamDocsRouter } from './modules/music/upstream-docs';
-import { wyRouter } from './modules/music/wy-routes';
+import { jsProxyRouter } from './modules/music/js-proxy';
 import { WyClient } from './modules/music/wy-client';
-import { kgRouter } from './modules/music/kg-routes';
 import { KgClient } from './modules/music/kg-client';
 import { musicRouter } from './modules/music/routes';
 import { MusicEngineClient } from './modules/music/engine-client';
@@ -100,22 +99,21 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
     if (req.get('origin') === `${req.protocol}://${req.get('host')}`) return next();
     return adminCors(req, res, next);
   });
+  // Mount JS proxies before the JSON parser to retain the native request stream.
+  const credentials = new CredentialStore(db, config.cookieKey);
+  for (const engine of ['kg','wy','kg-lite'] as const) {
+    app.use('/api/v1/' + engine, jsProxyRouter(config, engine));
+    app.use('/api/v1/proxy/' + engine, jsProxyRouter(config, engine, credentials));
+  }
   app.use(express.json({ limit: '1mb' }));
   app.use('/api/v1/visits', requestRateLimit(60, 60_000));
   app.use('/api/v1/admin', operationAuditMiddleware(services.operationLogs));
-  const credentials = new CredentialStore(db, config.cookieKey);
   const engine = new MusicEngineClient(config);
   app.use('/api/v1/lib', musicRouter(engine));
   app.use('/api/v1/proxy/lib', musicRouter(engine, credentials));
   const kg = new KgClient(config);
-  app.use('/api/v1/kg', kgRouter(kg));
-  app.use('/api/v1/proxy/kg', kgRouter(kg, credentials));
   const wy = new WyClient(config);
-  app.use('/api/v1/wy', wyRouter(wy));
-  app.use('/api/v1/proxy/wy', wyRouter(wy, credentials));
   const kgLite = new KgClient(config, 'kg-lite');
-  app.use('/api/v1/kg-lite', kgRouter(kgLite));
-  app.use('/api/v1/proxy/kg-lite', kgRouter(kgLite, credentials));
   app.use('/api/v1/admin', createMusicAdminRoutes(db, credentials, engine, config.musicAdminToken, kg, wy, kgLite));
   app.use('/api/v1/admin', createAdminRoutes(
     services.systemConfig, services.configs,

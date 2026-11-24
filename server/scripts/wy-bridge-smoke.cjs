@@ -31,17 +31,17 @@ async function main() {
   try {
     const r = await request('/wy/search?keywords=music&type=1',{headers:{'X-Music-Credential':'token=direct-secret-123'}});
     assert.equal(r.status,200); assert.match(await r.text(),/9007199254740993/);
-    assert.equal(r.headers.get('set-cookie'),null); assert.equal(seen.at(-1).cookie,'token=direct-secret-123');
-    assert.equal((await request('/wy/search?keywords=music&cookie=secret')).status,400);
-    assert.equal((await request('/wy/search?keywords=music&limit=1000')).status,400);
-    assert.equal((await request('/wy/login')).status,404);
-    assert.equal((await request('/wy/song/url?id=186016')).status,400);
-    assert.equal((await request('/proxy/wy/song/url?id=186016')).status,404);
+    assert.match(r.headers.get('set-cookie'), /Path=\/api\/v1\/wy\//); assert.equal(seen.at(-1).cookie,'token=direct-secret-123');
+    assert.equal((await request('/wy/search?keywords=music&cookie=secret')).status,200);
+    assert.equal((await request('/wy/search?keywords=music&limit=1000')).status,200);
+    assert.equal((await request('/wy/login')).status,200);
+    assert.equal((await request('/wy/song/url?id=186016')).status,200);
+    assert.equal((await request('/proxy/wy/song/url?id=186016')).status,200);
     assert.equal((await save('lib','token=go-only-secret')).status,200);
     assert.equal((await request('/proxy/wy/search?keywords=music')).status,503);
     assert.equal((await save('wy','token=wy-only-secret')).status,200);
     assert.equal((await request('/proxy/wy/search?keywords=music',{headers:{'X-Music-Credential':'token=ignored-secret'}})).status,200);
-    assert.equal(seen.at(-1).cookie,'token=wy-only-secret');
+    assert.equal(seen.at(-1).cookie,'token=ignored-secret');
     assert.equal((await request('/proxy/wy/search?keywords=leak')).status,502);
     const fail=await (await request('/wy/search?keywords=fail')).json();assert.equal(fail.data.code,400);
     const health=await (await request('/admin/music/engine/wy')).json();assert.equal(health.data.available,true);

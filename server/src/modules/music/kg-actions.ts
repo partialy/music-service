@@ -1,4 +1,4 @@
-// Explicit public read-only surface for the pinned upstream. No arbitrary path passthrough.
+// Shared-account read policy and documented examples; native caller requests are not route-whitelisted.
 export const kgActions = [
   {
     "path": "/search",
