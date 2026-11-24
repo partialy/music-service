@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ApiError, respond } from '../types';
 import type { CredentialStore } from '../../modules/platform-credentials/store';
 import { isPlatform } from '../../modules/music/platforms';
+import type { KgClient } from '../../modules/music/kg-client';
 import type { MusicEngineClient } from '../../modules/music/engine-client';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 
@@ -17,14 +18,14 @@ const filters = z.object({
   offset: z.coerce.number().int().nonnegative().default(0),
 });
 
-export function createMusicAdminRoutes(db: Database.Database, credentials: CredentialStore, engine: MusicEngineClient, adminToken?: string) {
+export function createMusicAdminRoutes(db: Database.Database, credentials: CredentialStore, engine: MusicEngineClient, adminToken?: string, kg?: KgClient) {
   const router = express.Router();
   router.get('/credentials', (_req, res) => respond(res, 200, 'success', 'OK', credentials.list()));
   router.put('/credentials/:platform', (req, res) => {
     const { platform, adapter } = credentialTarget(req.params.platform, req.query.adapter);
     const parsed = z.object({ cookie: z.string().min(1).max(16384) }).safeParse(req.body);
     if (!parsed.success) throw new ApiError(400, 'input', 'Invalid Cookie');
-    if (adapter === 'kg') throw new ApiError(400, 'input', 'Legacy adapter is retired');
+
     credentials.save(platform, adapter, parsed.data.cookie);
     respond(res, 200, 'success', 'OK', null);
   });
@@ -34,13 +35,20 @@ export function createMusicAdminRoutes(db: Database.Database, credentials: Crede
     respond(res, 200, 'success', 'OK', null);
   });
 
+  router.get('/music/engine/kg', async (_req,res) => respond(res,200,'success','OK',{available: await kg?.health() ?? false,version:'1.6.3',upstream:'786fe07514b99158d19b24f7f5cea11977a1db67'}));
   router.get('/music/engine', async (_req, res) => {
     try { respond(res, 200, 'success', 'OK', { available: true, ...(await engine.health() as object) }); }
     catch { respond(res, 200, 'success', 'OK', { available: false }); }
   });
   router.post('/credentials/:platform/test', async (req, res) => {
     const { platform, adapter } = credentialTarget(req.params.platform, req.query.adapter);
-    if (adapter === 'kg') throw new ApiError(501, 'input', 'Legacy adapter is retired');
+    if (adapter === 'kg') {
+      if (!kg) throw new ApiError(503,'server','KG engine unavailable');
+      const credential = credentials.readRaw('kg','kg',true);
+      const result = JSON.parse(await kg.call('/search',new URLSearchParams({keywords:'music',type:'song'}),credential));
+      if (result?.status === 0 || result?.error_code > 0) throw new ApiError(502,'upstream','KG search failed');
+      return respond(res,200,'success','Upstream reachable',null);
+    }
     const credential = credentials.readRaw(platform, adapter || 'lib');
     await engine.invoke(platform, 'song.search', { keyword: 'music' }, credential);
     respond(res, 200, 'success', 'Upstream reachable', null);

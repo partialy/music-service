@@ -44,7 +44,7 @@ async function smoke() {
     const credentials = (await request('/admin/credentials')).body.data;
     assert.equal(Object.hasOwn(credentials[0], 'sealed'), false);
     assert.equal((await request('/admin/credentials/wy/test', { method: 'POST' })).status, 503);
-    assert.equal((await request('/kg/search')).status, 404);
+    assert.equal((await request('/kg/search')).status, 400);
     assert.equal((await request('/proxy/kg/login')).status, 404);
     assert.equal((await request('/admin/credentials/wy', { method: 'DELETE' })).status, 200);
     assert.ok((await request('/admin/music/overview')).body.success);

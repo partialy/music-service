@@ -22,7 +22,7 @@ async function main() {
     assert.equal((await fetch(base + '/lib/song/search?platform=wy')).status, 400);
     assert.equal((await fetch(base + '/lib/album/search?platform=fivesing&keyword=x')).status, 501);
     assert.equal((await fetch(base + '/lib/song/parse?platform=wy&link=http%3A%2F%2F127.0.0.1')).status, 400);
-    assert.equal((await fetch(base + '/kg/search')).status, 404);
+    assert.equal((await fetch(base + '/kg/search')).status, 400);
     const health = await (await fetch(base + '/admin/music/engine')).json();
     assert.equal(health.data.available, true);
     console.log('Live Go HTTP bridge passed: ' + platforms.length + ' registered platforms, errors and health');

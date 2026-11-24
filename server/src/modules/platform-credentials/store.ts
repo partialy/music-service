@@ -37,9 +37,8 @@ export class CredentialStore {
     })();
   }
   read(platform: string, adapter: string): Cookies { return cookieMap(this.readRaw(platform, adapter)); }
-  readRaw(platform: string, adapter: string): string {
-    const row = this.db.prepare("SELECT * FROM credentials WHERE platform=? AND adapter IN (?, '') ORDER BY (adapter = ?) DESC LIMIT 1")
-      .get(platform, adapter, adapter) as Row | undefined;
+  readRaw(platform: string, adapter: string, exact = false): string {
+    const row = (exact ? this.db.prepare("SELECT * FROM credentials WHERE platform=? AND adapter=?").get(platform, adapter) : this.db.prepare("SELECT * FROM credentials WHERE platform=? AND adapter IN (?, '') ORDER BY (adapter = ?) DESC LIMIT 1").get(platform, adapter, adapter)) as Row | undefined;
     if (!row?.enabled || !this.key) throw new ApiError(503, 'credentials', 'Managed Cookie is unavailable');
     try {
       const sealed = Buffer.from(row.sealed, 'base64');

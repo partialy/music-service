@@ -3,6 +3,8 @@ import path from 'node:path';
 import { z } from 'zod';
 
 const envSchema = z.object({
+  MUSIC_KG_URL: z.url().default('http://127.0.0.1:3202'),
+  MUSIC_KG_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
   MUSIC_GO_URL: z.url().default('http://127.0.0.1:3201'),
   MUSIC_GO_TOKEN: z.string().min(16).optional(),
   MUSIC_GO_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
@@ -21,6 +23,8 @@ const envSchema = z.object({
 });
 
 export type AppConfig = {
+  musicKgUrl: string;
+  musicKgTimeoutMs: number;
   musicGoUrl: string;
   musicGoToken?: string;
   musicGoTimeoutMs: number;
@@ -45,6 +49,8 @@ export function loadConfig(env = process.env): AppConfig {
   }
 
   return {
+    musicKgUrl: parsed.data.MUSIC_KG_URL.replace(/\/$/, ''),
+    musicKgTimeoutMs: parsed.data.MUSIC_KG_TIMEOUT_MS,
     musicGoUrl: parsed.data.MUSIC_GO_URL.replace(/\/$/, ''),
     musicGoToken: parsed.data.MUSIC_GO_TOKEN,
     musicGoTimeoutMs: parsed.data.MUSIC_GO_TIMEOUT_MS,

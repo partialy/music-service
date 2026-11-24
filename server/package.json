@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "start": "node dist/index.js",
-    "smoke": "npm run build && node scripts/smoke.cjs && node scripts/go-bridge-smoke.cjs"
+    "smoke": "npm run build && node scripts/smoke.cjs && node scripts/go-bridge-smoke.cjs && node scripts/kg-bridge-smoke.cjs"
   },
   "dependencies": {
     "better-sqlite3": "^12.6.2",
