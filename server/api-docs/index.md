@@ -2,7 +2,7 @@
 
 ## 通用约定
 
-Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
+Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。KG、KG Lite、WY 使用通用原生代理，目录中的单独接口仅为常用示例，其他原版接口无需登记；Cookie、响应和特殊处理规则见 [JS 通用代理约定](client/music-js/README.md)。
 
 - 所有 JSON API 使用 `/api/v1` 前缀。管理接口位于 `/api/v1/admin`。
 - 部署侧网关可处理鉴权。
@@ -246,7 +246,7 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | 榜单曲目 | `GET` | `/api/v1/proxy/lib/ranking/tracks` | 需托管凭据 | [查看文档](client/music-proxy/ranking-tracks.md) |
 | 酷狗 Songinfo 地址 | `POST` | `/api/v1/proxy/lib/song/url/songinfo` | 需托管凭据 | [查看文档](client/music-proxy/song-url-songinfo.md) |
 
-### 酷狗 JS 直连（client/music-kg）
+### 酷狗 JS 直连示例（client/music-kg）
 
 | 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -284,42 +284,42 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | 本人收藏歌单曲目 | GET | /api/v1/kg/playlist/track/all/new | 本人授权凭据 | [查看文档](client/music-kg/kg-playlist-track-all-new.md) |
 | 授权歌曲地址 | GET | /api/v1/kg/song/url | 本人授权凭据 | [查看文档](client/music-kg/kg-song-url.md) |
 
-### 酷狗 JS 托管代理（client/music-proxy）
+### 酷狗 JS 托管代理示例（client/music-proxy）
 
 | 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
 | :--- | :--- | :--- | :--- | :--- |
-| 歌曲/歌单/歌手搜索 | GET | /api/v1/proxy/kg/search | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-search.md) |
-| 热搜 | GET | /api/v1/proxy/kg/search/hot | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-search-hot.md) |
-| 默认搜索词 | GET | /api/v1/proxy/kg/search/default | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-search-default.md) |
-| 搜索建议 | GET | /api/v1/proxy/kg/search/suggest | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-search-suggest.md) |
-| 歌词搜索 | GET | /api/v1/proxy/kg/search/lyric | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-search-lyric.md) |
-| 歌词详情 | GET | /api/v1/proxy/kg/lyric | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-lyric.md) |
-| 专辑信息 | GET | /api/v1/proxy/kg/album | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-album.md) |
-| 专辑详情 | GET | /api/v1/proxy/kg/album/detail | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-album-detail.md) |
-| 专辑歌曲 | GET | /api/v1/proxy/kg/album/songs | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-album-songs.md) |
-| 歌手详情 | GET | /api/v1/proxy/kg/artist/detail | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-artist-detail.md) |
-| 歌手专辑 | GET | /api/v1/proxy/kg/artist/albums | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-artist-albums.md) |
-| 歌手单曲 | GET | /api/v1/proxy/kg/artist/audios | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-artist-audios.md) |
-| 歌手列表 | GET | /api/v1/proxy/kg/artist/lists | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-artist-lists.md) |
-| 歌单详情 | GET | /api/v1/proxy/kg/playlist/detail | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-playlist-detail.md) |
-| 歌单曲目 | GET | /api/v1/proxy/kg/playlist/track/all | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-playlist-track-all.md) |
-| 歌单分类 | GET | /api/v1/proxy/kg/playlist/tags | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-playlist-tags.md) |
-| 相似歌单 | GET | /api/v1/proxy/kg/playlist/similar | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-playlist-similar.md) |
-| 推荐及分类歌单 | GET | /api/v1/proxy/kg/top/playlist | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-top-playlist.md) |
-| 新碟上架 | GET | /api/v1/proxy/kg/top/album | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-top-album.md) |
-| 新歌速递 | GET | /api/v1/proxy/kg/top/song | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-top-song.md) |
-| 排行榜列表 | GET | /api/v1/proxy/kg/rank/list | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-rank-list.md) |
-| 排行榜详情 | GET | /api/v1/proxy/kg/rank/info | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-rank-info.md) |
-| 排行榜曲目 | GET | /api/v1/proxy/kg/rank/audio | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-rank-audio.md) |
-| 排行榜推荐 | GET | /api/v1/proxy/kg/rank/top | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-rank-top.md) |
-| 音乐相关信息 | GET | /api/v1/proxy/kg/audio | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-audio.md) |
-| 歌手专辑图片 | GET | /api/v1/proxy/kg/images | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-images.md) |
-| 歌手图片 | GET | /api/v1/proxy/kg/images/audio | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-images-audio.md) |
-| 歌曲评论 | GET | /api/v1/proxy/kg/comment/music | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-comment-music.md) |
-| 专辑评论 | GET | /api/v1/proxy/kg/comment/album | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-comment-album.md) |
-| 歌单评论 | GET | /api/v1/proxy/kg/comment/playlist | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-comment-playlist.md) |
+| 歌曲/歌单/歌手搜索 | GET | /api/v1/proxy/kg/search | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-search.md) |
+| 热搜 | GET | /api/v1/proxy/kg/search/hot | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-search-hot.md) |
+| 默认搜索词 | GET | /api/v1/proxy/kg/search/default | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-search-default.md) |
+| 搜索建议 | GET | /api/v1/proxy/kg/search/suggest | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-search-suggest.md) |
+| 歌词搜索 | GET | /api/v1/proxy/kg/search/lyric | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-search-lyric.md) |
+| 歌词详情 | GET | /api/v1/proxy/kg/lyric | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-lyric.md) |
+| 专辑信息 | GET | /api/v1/proxy/kg/album | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-album.md) |
+| 专辑详情 | GET | /api/v1/proxy/kg/album/detail | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-album-detail.md) |
+| 专辑歌曲 | GET | /api/v1/proxy/kg/album/songs | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-album-songs.md) |
+| 歌手详情 | GET | /api/v1/proxy/kg/artist/detail | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-artist-detail.md) |
+| 歌手专辑 | GET | /api/v1/proxy/kg/artist/albums | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-artist-albums.md) |
+| 歌手单曲 | GET | /api/v1/proxy/kg/artist/audios | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-artist-audios.md) |
+| 歌手列表 | GET | /api/v1/proxy/kg/artist/lists | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-artist-lists.md) |
+| 歌单详情 | GET | /api/v1/proxy/kg/playlist/detail | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-playlist-detail.md) |
+| 歌单曲目 | GET | /api/v1/proxy/kg/playlist/track/all | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-playlist-track-all.md) |
+| 歌单分类 | GET | /api/v1/proxy/kg/playlist/tags | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-playlist-tags.md) |
+| 相似歌单 | GET | /api/v1/proxy/kg/playlist/similar | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-playlist-similar.md) |
+| 推荐及分类歌单 | GET | /api/v1/proxy/kg/top/playlist | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-top-playlist.md) |
+| 新碟上架 | GET | /api/v1/proxy/kg/top/album | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-top-album.md) |
+| 新歌速递 | GET | /api/v1/proxy/kg/top/song | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-top-song.md) |
+| 排行榜列表 | GET | /api/v1/proxy/kg/rank/list | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-rank-list.md) |
+| 排行榜详情 | GET | /api/v1/proxy/kg/rank/info | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-rank-info.md) |
+| 排行榜曲目 | GET | /api/v1/proxy/kg/rank/audio | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-rank-audio.md) |
+| 排行榜推荐 | GET | /api/v1/proxy/kg/rank/top | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-rank-top.md) |
+| 音乐相关信息 | GET | /api/v1/proxy/kg/audio | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-audio.md) |
+| 歌手专辑图片 | GET | /api/v1/proxy/kg/images | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-images.md) |
+| 歌手图片 | GET | /api/v1/proxy/kg/images/audio | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-images-audio.md) |
+| 歌曲评论 | GET | /api/v1/proxy/kg/comment/music | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-comment-music.md) |
+| 专辑评论 | GET | /api/v1/proxy/kg/comment/album | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-comment-album.md) |
+| 歌单评论 | GET | /api/v1/proxy/kg/comment/playlist | 调用者或 KG 托管凭据 | [查看文档](client/music-proxy/kg-comment-playlist.md) |
 
-### 网易云 JS 直连（client/music-wy）
+### 网易云 JS 直连示例（client/music-wy）
 
 | 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -365,50 +365,50 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | 授权歌曲地址 | GET | /api/v1/wy/song/url | 本人授权凭据 | [查看文档](client/music-wy/wy-song-url.md) |
 | 授权歌曲地址新版 | GET | /api/v1/wy/song/url/v1 | 本人授权凭据 | [查看文档](client/music-wy/wy-song-url-v1.md) |
 
-### 网易云 JS 托管代理（client/music-proxy）
+### 网易云 JS 托管代理示例（client/music-proxy）
 
 | 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
 | :--- | :--- | :--- | :--- | :--- |
-| 搜索 | GET | /api/v1/proxy/wy/search | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-search.md) |
-| 云搜索 | GET | /api/v1/proxy/wy/cloudsearch | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-cloudsearch.md) |
-| 搜索建议 | GET | /api/v1/proxy/wy/search/suggest | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-search-suggest.md) |
-| 热搜 | GET | /api/v1/proxy/wy/search/hot | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-search-hot.md) |
-| 热搜详情 | GET | /api/v1/proxy/wy/search/hot/detail | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-search-hot-detail.md) |
-| 默认搜索词 | GET | /api/v1/proxy/wy/search/default | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-search-default.md) |
-| 歌词 | GET | /api/v1/proxy/wy/lyric | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-lyric.md) |
-| 新版歌词 | GET | /api/v1/proxy/wy/lyric/new | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-lyric-new.md) |
-| 歌曲详情 | GET | /api/v1/proxy/wy/song/detail | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-song-detail.md) |
-| 歌单详情 | GET | /api/v1/proxy/wy/playlist/detail | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-playlist-detail.md) |
-| 歌单曲目 | GET | /api/v1/proxy/wy/playlist/track/all | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-playlist-track-all.md) |
-| 歌单分类 | GET | /api/v1/proxy/wy/playlist/catlist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-playlist-catlist.md) |
-| 热门分类 | GET | /api/v1/proxy/wy/playlist/hot | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-playlist-hot.md) |
-| 热门歌单 | GET | /api/v1/proxy/wy/top/playlist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-top-playlist.md) |
-| 精品歌单 | GET | /api/v1/proxy/wy/top/playlist/highquality | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-top-playlist-highquality.md) |
-| 精品歌单标签 | GET | /api/v1/proxy/wy/playlist/highquality/tags | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-playlist-highquality-tags.md) |
-| 专辑 | GET | /api/v1/proxy/wy/album | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-album.md) |
-| 专辑详情 | GET | /api/v1/proxy/wy/album/detail | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-album-detail.md) |
-| 新碟 | GET | /api/v1/proxy/wy/album/new | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-album-new.md) |
-| 最新专辑 | GET | /api/v1/proxy/wy/album/newest | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-album-newest.md) |
-| 歌手详情 | GET | /api/v1/proxy/wy/artist/detail | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-artist-detail.md) |
-| 歌手热门歌曲 | GET | /api/v1/proxy/wy/artists | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-artists.md) |
-| 歌手歌曲 | GET | /api/v1/proxy/wy/artist/songs | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-artist-songs.md) |
-| 歌手专辑 | GET | /api/v1/proxy/wy/artist/album | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-artist-album.md) |
-| 歌手列表 | GET | /api/v1/proxy/wy/artist/list | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-artist-list.md) |
-| 榜单 | GET | /api/v1/proxy/wy/toplist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-toplist.md) |
-| 榜单详情 | GET | /api/v1/proxy/wy/toplist/detail | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-toplist-detail.md) |
-| 歌手榜 | GET | /api/v1/proxy/wy/toplist/artist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-toplist-artist.md) |
-| 新歌 | GET | /api/v1/proxy/wy/top/song | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-top-song.md) |
-| 歌曲评论 | GET | /api/v1/proxy/wy/comment/music | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-comment-music.md) |
-| 专辑评论 | GET | /api/v1/proxy/wy/comment/album | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-comment-album.md) |
-| 歌单评论 | GET | /api/v1/proxy/wy/comment/playlist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-comment-playlist.md) |
-| 相关歌单 | GET | /api/v1/proxy/wy/related/playlist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-related-playlist.md) |
-| 相似歌单 | GET | /api/v1/proxy/wy/simi/playlist | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-simi-playlist.md) |
-| 相似歌曲 | GET | /api/v1/proxy/wy/simi/song | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-simi-song.md) |
-| 首页横幅 | GET | /api/v1/proxy/wy/banner | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-banner.md) |
-| 推荐歌单 | GET | /api/v1/proxy/wy/personalized | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-personalized.md) |
-| 推荐新歌 | GET | /api/v1/proxy/wy/personalized/newsong | 需 WY 专属托管凭据 | [查看文档](client/music-proxy/wy-personalized-newsong.md) |
+| 搜索 | GET | /api/v1/proxy/wy/search | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-search.md) |
+| 云搜索 | GET | /api/v1/proxy/wy/cloudsearch | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-cloudsearch.md) |
+| 搜索建议 | GET | /api/v1/proxy/wy/search/suggest | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-search-suggest.md) |
+| 热搜 | GET | /api/v1/proxy/wy/search/hot | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-search-hot.md) |
+| 热搜详情 | GET | /api/v1/proxy/wy/search/hot/detail | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-search-hot-detail.md) |
+| 默认搜索词 | GET | /api/v1/proxy/wy/search/default | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-search-default.md) |
+| 歌词 | GET | /api/v1/proxy/wy/lyric | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-lyric.md) |
+| 新版歌词 | GET | /api/v1/proxy/wy/lyric/new | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-lyric-new.md) |
+| 歌曲详情 | GET | /api/v1/proxy/wy/song/detail | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-song-detail.md) |
+| 歌单详情 | GET | /api/v1/proxy/wy/playlist/detail | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-playlist-detail.md) |
+| 歌单曲目 | GET | /api/v1/proxy/wy/playlist/track/all | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-playlist-track-all.md) |
+| 歌单分类 | GET | /api/v1/proxy/wy/playlist/catlist | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-playlist-catlist.md) |
+| 热门分类 | GET | /api/v1/proxy/wy/playlist/hot | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-playlist-hot.md) |
+| 热门歌单 | GET | /api/v1/proxy/wy/top/playlist | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-top-playlist.md) |
+| 精品歌单 | GET | /api/v1/proxy/wy/top/playlist/highquality | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-top-playlist-highquality.md) |
+| 精品歌单标签 | GET | /api/v1/proxy/wy/playlist/highquality/tags | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-playlist-highquality-tags.md) |
+| 专辑 | GET | /api/v1/proxy/wy/album | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-album.md) |
+| 专辑详情 | GET | /api/v1/proxy/wy/album/detail | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-album-detail.md) |
+| 新碟 | GET | /api/v1/proxy/wy/album/new | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-album-new.md) |
+| 最新专辑 | GET | /api/v1/proxy/wy/album/newest | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-album-newest.md) |
+| 歌手详情 | GET | /api/v1/proxy/wy/artist/detail | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-artist-detail.md) |
+| 歌手热门歌曲 | GET | /api/v1/proxy/wy/artists | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-artists.md) |
+| 歌手歌曲 | GET | /api/v1/proxy/wy/artist/songs | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-artist-songs.md) |
+| 歌手专辑 | GET | /api/v1/proxy/wy/artist/album | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-artist-album.md) |
+| 歌手列表 | GET | /api/v1/proxy/wy/artist/list | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-artist-list.md) |
+| 榜单 | GET | /api/v1/proxy/wy/toplist | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-toplist.md) |
+| 榜单详情 | GET | /api/v1/proxy/wy/toplist/detail | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-toplist-detail.md) |
+| 歌手榜 | GET | /api/v1/proxy/wy/toplist/artist | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-toplist-artist.md) |
+| 新歌 | GET | /api/v1/proxy/wy/top/song | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-top-song.md) |
+| 歌曲评论 | GET | /api/v1/proxy/wy/comment/music | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-comment-music.md) |
+| 专辑评论 | GET | /api/v1/proxy/wy/comment/album | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-comment-album.md) |
+| 歌单评论 | GET | /api/v1/proxy/wy/comment/playlist | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-comment-playlist.md) |
+| 相关歌单 | GET | /api/v1/proxy/wy/related/playlist | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-related-playlist.md) |
+| 相似歌单 | GET | /api/v1/proxy/wy/simi/playlist | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-simi-playlist.md) |
+| 相似歌曲 | GET | /api/v1/proxy/wy/simi/song | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-simi-song.md) |
+| 首页横幅 | GET | /api/v1/proxy/wy/banner | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-banner.md) |
+| 推荐歌单 | GET | /api/v1/proxy/wy/personalized | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-personalized.md) |
+| 推荐新歌 | GET | /api/v1/proxy/wy/personalized/newsong | 调用者或 WY 托管凭据 | [查看文档](client/music-proxy/wy-personalized-newsong.md) |
 
-### 酷狗概念版 JS 直连（client/music-kg-lite）
+### 酷狗概念版 JS 直连示例（client/music-kg-lite）
 
 | 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -446,37 +446,37 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | 本人收藏歌单曲目 | GET | /api/v1/kg-lite/playlist/track/all/new | 本人授权凭据 | [查看文档](client/music-kg-lite/kg-lite-playlist-track-all-new.md) |
 | 授权歌曲地址 | GET | /api/v1/kg-lite/song/url | 本人授权凭据 | [查看文档](client/music-kg-lite/kg-lite-song-url.md) |
 
-### 酷狗概念版 JS 托管代理（client/music-proxy）
+### 酷狗概念版 JS 托管代理示例（client/music-proxy）
 
 | 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
 | :--- | :--- | :--- | :--- | :--- |
-| 歌曲/歌单/歌手搜索 | GET | /api/v1/proxy/kg-lite/search | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-search.md) |
-| 热搜 | GET | /api/v1/proxy/kg-lite/search/hot | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-search-hot.md) |
-| 默认搜索词 | GET | /api/v1/proxy/kg-lite/search/default | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-search-default.md) |
-| 搜索建议 | GET | /api/v1/proxy/kg-lite/search/suggest | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-search-suggest.md) |
-| 歌词搜索 | GET | /api/v1/proxy/kg-lite/search/lyric | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-search-lyric.md) |
-| 歌词详情 | GET | /api/v1/proxy/kg-lite/lyric | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-lyric.md) |
-| 专辑信息 | GET | /api/v1/proxy/kg-lite/album | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-album.md) |
-| 专辑详情 | GET | /api/v1/proxy/kg-lite/album/detail | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-album-detail.md) |
-| 专辑歌曲 | GET | /api/v1/proxy/kg-lite/album/songs | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-album-songs.md) |
-| 歌手详情 | GET | /api/v1/proxy/kg-lite/artist/detail | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-artist-detail.md) |
-| 歌手专辑 | GET | /api/v1/proxy/kg-lite/artist/albums | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-artist-albums.md) |
-| 歌手单曲 | GET | /api/v1/proxy/kg-lite/artist/audios | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-artist-audios.md) |
-| 歌手列表 | GET | /api/v1/proxy/kg-lite/artist/lists | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-artist-lists.md) |
-| 歌单详情 | GET | /api/v1/proxy/kg-lite/playlist/detail | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-playlist-detail.md) |
-| 歌单曲目 | GET | /api/v1/proxy/kg-lite/playlist/track/all | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-playlist-track-all.md) |
-| 歌单分类 | GET | /api/v1/proxy/kg-lite/playlist/tags | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-playlist-tags.md) |
-| 相似歌单 | GET | /api/v1/proxy/kg-lite/playlist/similar | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-playlist-similar.md) |
-| 推荐及分类歌单 | GET | /api/v1/proxy/kg-lite/top/playlist | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-top-playlist.md) |
-| 新碟上架 | GET | /api/v1/proxy/kg-lite/top/album | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-top-album.md) |
-| 新歌速递 | GET | /api/v1/proxy/kg-lite/top/song | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-top-song.md) |
-| 排行榜列表 | GET | /api/v1/proxy/kg-lite/rank/list | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-rank-list.md) |
-| 排行榜详情 | GET | /api/v1/proxy/kg-lite/rank/info | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-rank-info.md) |
-| 排行榜曲目 | GET | /api/v1/proxy/kg-lite/rank/audio | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-rank-audio.md) |
-| 排行榜推荐 | GET | /api/v1/proxy/kg-lite/rank/top | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-rank-top.md) |
-| 音乐相关信息 | GET | /api/v1/proxy/kg-lite/audio | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-audio.md) |
-| 歌手专辑图片 | GET | /api/v1/proxy/kg-lite/images | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-images.md) |
-| 歌手图片 | GET | /api/v1/proxy/kg-lite/images/audio | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-images-audio.md) |
-| 歌曲评论 | GET | /api/v1/proxy/kg-lite/comment/music | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-comment-music.md) |
-| 专辑评论 | GET | /api/v1/proxy/kg-lite/comment/album | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-comment-album.md) |
-| 歌单评论 | GET | /api/v1/proxy/kg-lite/comment/playlist | 需 KG Lite 专属托管凭据 | [查看文档](client/music-proxy/kg-lite-comment-playlist.md) |
+| 歌曲/歌单/歌手搜索 | GET | /api/v1/proxy/kg-lite/search | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-search.md) |
+| 热搜 | GET | /api/v1/proxy/kg-lite/search/hot | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-search-hot.md) |
+| 默认搜索词 | GET | /api/v1/proxy/kg-lite/search/default | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-search-default.md) |
+| 搜索建议 | GET | /api/v1/proxy/kg-lite/search/suggest | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-search-suggest.md) |
+| 歌词搜索 | GET | /api/v1/proxy/kg-lite/search/lyric | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-search-lyric.md) |
+| 歌词详情 | GET | /api/v1/proxy/kg-lite/lyric | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-lyric.md) |
+| 专辑信息 | GET | /api/v1/proxy/kg-lite/album | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-album.md) |
+| 专辑详情 | GET | /api/v1/proxy/kg-lite/album/detail | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-album-detail.md) |
+| 专辑歌曲 | GET | /api/v1/proxy/kg-lite/album/songs | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-album-songs.md) |
+| 歌手详情 | GET | /api/v1/proxy/kg-lite/artist/detail | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-artist-detail.md) |
+| 歌手专辑 | GET | /api/v1/proxy/kg-lite/artist/albums | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-artist-albums.md) |
+| 歌手单曲 | GET | /api/v1/proxy/kg-lite/artist/audios | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-artist-audios.md) |
+| 歌手列表 | GET | /api/v1/proxy/kg-lite/artist/lists | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-artist-lists.md) |
+| 歌单详情 | GET | /api/v1/proxy/kg-lite/playlist/detail | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-playlist-detail.md) |
+| 歌单曲目 | GET | /api/v1/proxy/kg-lite/playlist/track/all | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-playlist-track-all.md) |
+| 歌单分类 | GET | /api/v1/proxy/kg-lite/playlist/tags | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-playlist-tags.md) |
+| 相似歌单 | GET | /api/v1/proxy/kg-lite/playlist/similar | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-playlist-similar.md) |
+| 推荐及分类歌单 | GET | /api/v1/proxy/kg-lite/top/playlist | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-top-playlist.md) |
+| 新碟上架 | GET | /api/v1/proxy/kg-lite/top/album | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-top-album.md) |
+| 新歌速递 | GET | /api/v1/proxy/kg-lite/top/song | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-top-song.md) |
+| 排行榜列表 | GET | /api/v1/proxy/kg-lite/rank/list | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-rank-list.md) |
+| 排行榜详情 | GET | /api/v1/proxy/kg-lite/rank/info | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-rank-info.md) |
+| 排行榜曲目 | GET | /api/v1/proxy/kg-lite/rank/audio | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-rank-audio.md) |
+| 排行榜推荐 | GET | /api/v1/proxy/kg-lite/rank/top | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-rank-top.md) |
+| 音乐相关信息 | GET | /api/v1/proxy/kg-lite/audio | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-audio.md) |
+| 歌手专辑图片 | GET | /api/v1/proxy/kg-lite/images | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-images.md) |
+| 歌手图片 | GET | /api/v1/proxy/kg-lite/images/audio | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-images-audio.md) |
+| 歌曲评论 | GET | /api/v1/proxy/kg-lite/comment/music | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-comment-music.md) |
+| 专辑评论 | GET | /api/v1/proxy/kg-lite/comment/album | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-comment-album.md) |
+| 歌单评论 | GET | /api/v1/proxy/kg-lite/comment/playlist | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-comment-playlist.md) |

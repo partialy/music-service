@@ -298,3 +298,13 @@ docker compose -p music-service ps
 ```
 
 普通 KG 不需修改 platform，也无需复制源码。两个服务共享原版 Dockerfile 和归档，概念版容器使用 platform=lite、内部端口 3204。Admin 的 Cookie 平台选酷狗，适配器选 kg-lite 单独配置，原版文档选择酷狗概念版。
+
+## 12. JS 通用代理更新
+
+KG、WY、KG Lite 普通业务请求按原版路径转发，托管模式优先使用调用者 Cookie；服务器托管账号仅用于已确认的只读操作。原生 JSON 包 data，非 JSON 原样透传，多条 Set-Cookie 在调用者模式下保留并映射路径。参见 server/api-docs/client/music-js/README.md。
+
+从旧版更新（沿用 .env 和同一 Compose 项目名）时，需要重建主服务及 WY（WY 启动脚本也有安全边界改动）：
+
+    docker compose -p music-service up -d --build music-service music-wy
+
+KG、KG Lite 镜像本体不需修改。

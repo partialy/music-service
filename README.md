@@ -24,9 +24,11 @@ Go 1.25+、Node 22+。分别启动：
 - 不要把真实 .env、凭据、数据库或构建产物提交 Git。
 
 ## 接口与验证
-- /api/v1/kg/**：独立 KG 原版 HTTP；/api/v1/proxy/kg/**：受控只读代理，使用 kg/adapter=kg 独立凭据。自身账号接口及授权音频仅直连，不允许共享凭据。
-- /api/v1/wy/**：独立 WY 原版 HTTP；/api/v1/proxy/wy/**：受控只读代理，使用 wy/adapter=wy 专属凭据。
-- /api/v1/kg-lite/**：独立酷狗概念版原生 HTTP；/api/v1/proxy/kg-lite/**：受控托管代理，使用 kg/adapter=kg-lite 专属凭据，不回退普通 KG 或 Go。
+
+三个 JS 引擎使用通用转发，原版路径、请求方法、请求体和 Cookie 无需逐项登记；原生 JSON 包裹 data，非 JSON 原样返回。详见 [JS 通用代理约定](server/api-docs/client/music-js/README.md)。
+- /api/v1/kg/**：独立 KG 原版 HTTP；/api/v1/proxy/kg/**：通用代理，调用者 Cookie 优先，已确认的只读查询可读取 kg/adapter=kg 独立托管凭据。
+- /api/v1/wy/**：独立 WY 原版 HTTP；/api/v1/proxy/wy/**：通用代理，调用者 Cookie 优先，已确认的只读查询可读取 wy/adapter=wy 专属凭据。
+- /api/v1/kg-lite/**：独立酷狗概念版原生 HTTP；/api/v1/proxy/kg-lite/**：通用代理，调用者 Cookie 优先，已确认的只读查询可读取 kg/adapter=kg-lite 专属凭据，不回退普通 KG 或 Go。
 - /api/v1/lib/platform/list：平台和支持动作。
 - /api/v1/lib/**：直连原生业务；/api/v1/proxy/lib/**：受控托管凭据代理。
 - 接口目录 server/api-docs/index.md，模型约定 server/api-docs/client/music-lib/README.md。
@@ -53,6 +55,6 @@ Admin 侧栏原版接口文档（/upstream-api-docs），可切换 WY/KG/KG Lite
 
 ## 酷狗概念版（KG Lite）
 
-使用与 music-kg 完全相同的 Dockerfile 及原版归档，独立进程启动：HOST=0.0.0.0、PORT=3204、platform=lite。普通版仍为 platform=""，两者不共用托管 Cookie；模块日志分别为 kg、kg-lite，平台均为 kg。概念版 33 个直连及 30 个托管代理路由复用同一白名单，实际业务能力取决于概念版上游。
+使用与 music-kg 完全相同的 Dockerfile 及原版归档，独立进程启动：HOST=0.0.0.0、PORT=3204、platform=lite。普通版仍为 platform=""，两者不共用托管 Cookie；模块日志分别为 kg、kg-lite，平台均为 kg。概念版复用 KG 通用代理，实际业务能力取决于概念版上游。
 
 已有部署更新代码后执行 docker compose -p music-service up -d --build music-service music-kg-lite 即可，无需修改已有 .env 或重建其他引擎。MUSIC_KG_LITE_TIMEOUT_MS 可选，默认 30000；本地开发使用 MUSIC_KG_LITE_URL=http://127.0.0.1:3204，并在独立终端设置 platform=lite、PORT=3204 启动 music-kg/bootstrap.cjs。
