@@ -1,0 +1,123 @@
+import { useEffect, useState } from 'react';
+import { Alert, Button, Card, Col, Form, Input, Layout, Menu, Row, Select, Space, Statistic, Table, Tag, Typography, message } from 'antd';
+import { api } from './api/client';
+
+type Summary = { total: number; succeeded: number; failed: number; p95Ms: number | null; errorRate: number;
+  trend: { hour: number; total: number; failed: number }[] };
+type Log = { id: string; created_at: number; module: string; mode: string; route: string; platform: string;
+  status: number; outcome: string; duration_ms: number };
+type Breakdown = Pick<Log, 'module' | 'platform' | 'route' | 'outcome'> & { total: number };
+type CookieRow = { platform: string; adapter: string; enabled: number; updated_at: number };
+const tabs = [{ key: 'summary', label: '运行概览' }, { key: 'requests', label: '请求明细' },
+  { key: 'errors', label: '错误分析' }, { key: 'cookies', label: '平台 Cookie' }];
+const date = (value: number) => new Date(value).toLocaleString('zh-CN', { hour12: false });
+const common = [{ title: '模块', dataIndex: 'module' }, { title: '平台', dataIndex: 'platform' },
+  { title: '路由', dataIndex: 'route' }, { title: '结果', dataIndex: 'outcome' }];
+const platformOptions = [{ label: '网易云', value: 'wy' }, { label: '酷狗', value: 'kg' }, { label: '酷我', value: 'kw' }];
+
+export default function App() {
+  const [tab, setTab] = useState('summary');
+  const [platform, setPlatform] = useState<string>();
+  const [source, setSource] = useState<string>();
+  const [mode, setMode] = useState<string>();
+  const [hours, setHours] = useState(24);
+  const [page, setPage] = useState(1);
+  const [reload, setReload] = useState(0);
+  const [summary, setSummary] = useState<Summary>();
+  const [logs, setLogs] = useState<{ list: Log[]; total: number }>({ list: [], total: 0 });
+  const [errors, setErrors] = useState<Breakdown[]>([]);
+  const [cookies, setCookies] = useState<CookieRow[]>([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [toast, context] = message.useMessage();
+  const [form] = Form.useForm<{ platform: string; adapter?: string; cookie: string }>();
+  const selected = Form.useWatch('platform', form);
+  const refresh = () => setReload((n) => n + 1);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    const query = new URLSearchParams({ from: String(Date.now() - hours * 3600000), offset: String((page - 1) * 20) });
+    if (platform) query.set('platform', platform);
+    if (source) query.set('module', source);
+    if (mode) query.set('mode', mode);
+    const path = { summary: '/home', requests: '/request-logs', errors: '/errors', cookies: '/credentials' }[tab];
+    api<unknown>(path + '?' + query).then((value) => {
+      if (!active) return;
+      if (tab === 'summary') setSummary(value as Summary);
+      if (tab === 'requests') setLogs(value as typeof logs);
+      if (tab === 'errors') setErrors(value as Breakdown[]);
+      if (tab === 'cookies') setCookies(value as CookieRow[]);
+    }).catch((e: Error) => { if (active) setError(e.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [tab, platform, source, mode, hours, page, reload]);
+
+  async function mutate(path: string, options: RequestInit) {
+    try {
+      await api(path, options);
+      toast.success('操作成功');
+      refresh();
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '操作失败');
+      return false;
+    }
+  }
+  function suffix(adapter?: string) { return adapter ? '?adapter=' + encodeURIComponent(adapter) : ''; }
+  const leaf = tabs.find((item) => item.key === tab)?.label;
+  return <Layout className="shell">
+    {context}
+    <Layout.Sider breakpoint="md" collapsedWidth={0} width={208} className="side">
+      <div className="brand">Music Service</div>
+      <Menu mode="inline" selectedKeys={[tab]} items={tabs} onClick={({ key }) => { setTab(key); setPage(1); }} />
+    </Layout.Sider>
+    <Layout.Content className="workspace">
+      <header className="toolbar"><Typography.Title level={2}>{leaf}</Typography.Title><Button onClick={refresh} loading={loading}>刷新</Button></header>
+      {error && <Alert showIcon type="error" message={error} />}
+      {tab !== 'cookies' && <Space wrap className="filters">
+        <Select value={hours} onChange={(v) => { setHours(v); setPage(1); }} options={[{ value: 1, label: '最近 1 小时' }, { value: 24, label: '最近 24 小时' }, { value: 168, label: '最近 7 天' }]} />
+        <Select allowClear value={source} placeholder="全部模块" onChange={(v) => { setSource(v); setPage(1); }} options={['lib', 'kg'].map((value) => ({ value, label: value }))} />
+        <Select allowClear value={platform} placeholder="全部平台" onChange={(v) => { setPlatform(v); setPage(1); }} options={platformOptions} />
+        <Select allowClear value={mode} placeholder="全部来源" onChange={(v) => { setMode(v); setPage(1); }} options={[{ value: 'direct', label: '直连' }, { value: 'proxy', label: '代理' }]} />
+      </Space>}
+      {tab === 'summary' && summary && <Space direction="vertical" size={20} className="full">
+        <Row gutter={[16, 16]}>{[
+          { title: '请求总量', value: summary.total }, { title: '成功请求', value: summary.succeeded },
+          { title: '错误率', value: summary.errorRate * 100, suffix: '%', precision: 1 },
+          { title: 'P95 耗时', value: summary.p95Ms ?? '—', suffix: summary.p95Ms == null ? undefined : 'ms' },
+        ].map((stat) => <Col key={stat.title} xs={12} lg={6}><Card><Statistic {...stat} /></Card></Col>)}</Row>
+        <Card title="每小时请求"><Table rowKey="hour" size="small" pagination={{ pageSize: 10 }} dataSource={summary.trend}
+          columns={[{ title: '时间', dataIndex: 'hour', render: date }, { title: '请求', dataIndex: 'total' }, { title: '失败', dataIndex: 'failed' }]} /></Card>
+      </Space>}
+      {tab === 'requests' && <Table rowKey="id" loading={loading} dataSource={logs.list} scroll={{ x: 780 }}
+        pagination={{ current: page, pageSize: 20, total: logs.total, showSizeChanger: false, onChange: setPage }}
+        columns={[{ title: '时间', dataIndex: 'created_at', render: date }, ...common, { title: '来源', dataIndex: 'mode' },
+          { title: 'HTTP', dataIndex: 'status' }, { title: '耗时 (ms)', dataIndex: 'duration_ms' }]} />}
+      {tab === 'errors' && <Table rowKey={(r) => [r.module, r.platform, r.route, r.outcome].join(':')} loading={loading}
+        dataSource={errors} pagination={false} columns={[...common, { title: '次数', dataIndex: 'total' }]} />}
+      {tab === 'cookies' && <Space direction="vertical" size={20} className="full">
+        <Card title="配置 Cookie">
+          <Form form={form} layout="vertical" onFinish={async ({ platform, adapter, cookie }) => {
+            if (await mutate('/credentials/' + platform + suffix(adapter), { method: 'PUT', body: JSON.stringify({ cookie }) })) {
+              form.resetFields(['cookie']);
+            }
+          }}>
+            <Form.Item name="platform" label="平台" rules={[{ required: true }]}><Select options={platformOptions} onChange={() => form.resetFields(['adapter'])} /></Form.Item>
+            <Form.Item name="adapter" label="适配器"><Select allowClear placeholder="平台默认" options={['lib', ...(selected === 'kg' ? ['kg'] : [])].map((value) => ({ value, label: value }))} /></Form.Item>
+            <Form.Item name="cookie" label="Cookie" rules={[{ required: true }]}><Input.Password autoComplete="off" /></Form.Item>
+            <Button type="primary" htmlType="submit">保存 Cookie</Button>
+          </Form>
+        </Card>
+        <Table rowKey={(row) => row.platform + ':' + row.adapter} dataSource={cookies} loading={loading} scroll={{ x: 520 }}
+          columns={[{ title: '平台', dataIndex: 'platform' }, { title: '适配器', dataIndex: 'adapter', render: (v: string) => v || '默认' },
+            { title: '状态', dataIndex: 'enabled', render: (enabled: number) => <Tag color={enabled ? 'green' : 'default'}>{enabled ? '启用' : '停用'}</Tag> },
+            { title: '更新时间', dataIndex: 'updated_at', render: date },
+            { title: '操作', render: (_, r: CookieRow) => <Space>
+              <Button size="small" disabled={!r.enabled} onClick={() => void mutate('/credentials/' + r.platform + '/test' + suffix(r.adapter), { method: 'POST' })}>检测</Button>
+              <Button size="small" disabled={!r.enabled} onClick={() => void mutate('/credentials/' + r.platform + suffix(r.adapter), { method: 'DELETE' })}>停用</Button>
+            </Space> }]} />
+      </Space>}
+    </Layout.Content>
+  </Layout>;
+}

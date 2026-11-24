@@ -1,0 +1,10 @@
+body { margin: 0; background: #10151e; font-family: system-ui, sans-serif; }
+.shell { min-height: 100vh; }
+.side { border-right: 1px solid #263141; }
+.brand { font-size: 17px; font-weight: 650; padding: 24px 20px 18px; }
+.workspace { padding: 36px clamp(16px,4vw,48px); min-width: 0; }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+.toolbar h2 { margin: 0; }
+.filters { margin: 16px 0 20px; }
+.filters .ant-select { min-width: 118px; }
+.full { width: 100%; margin-top: 12px; }
