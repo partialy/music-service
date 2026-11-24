@@ -1,0 +1,94 @@
+import { ApiError } from '../../api/types';
+import { callKg } from '../kg/gateway';
+import { record, upstreamResult, type Cookies, type Inputs, type Result } from '../music/types';
+import type { MusicAction, Platform } from './platform-registry';
+
+const wyQuality: Record<string, string> = {
+  auto: 'standard', standard: 'standard', higher: 'higher', exhigh: 'exhigh', lossless: 'lossless',
+  hires: 'hires', jyeffect: 'jyeffect', sky: 'sky', jymaster: 'jymaster',
+};
+
+function required(input: Inputs, key: string): string {
+  const value = input[key];
+  if (typeof value !== 'string' || !value.trim() || value.length > 300) {
+    throw new ApiError(400, 'input', 'Invalid ' + key);
+  }
+  return value.trim();
+}
+
+export async function callPlatform(platform: Platform, action: MusicAction, input: Inputs,
+  cookies: Cookies, timeout: number): Promise<Result> {
+  const id = action === '/song/search' ? required(input, 'keyword') : required(input, 'id');
+  if (platform === 'kg') {
+    if (action === '/song/search') return callKg('/search', { ...input, keywords: id, type: 'song' }, cookies, timeout);
+    if (action === '/song/url') {
+      const quality = typeof input.quality === 'string' ? input.quality : 'auto';
+      const hash = typeof input.hash === 'string' ? input.hash : id;
+      return callKg('/song/url', { ...input, hash, quality }, cookies, timeout);
+    }
+    if (typeof input.accesskey === 'string') return callKg('/lyric', { ...input, id }, cookies, timeout);
+    const search = await callKg('/search/lyric', { ...input, hash: id }, cookies, timeout);
+    if (search.outcome !== 'success') return search;
+    const candidates = record(search.data).candidates;
+    if (!Array.isArray(candidates) || !candidates.length) return search;
+    const first = record(candidates[0]);
+    return callKg('/lyric', { ...input, id: first.id, accesskey: first.accesskey }, cookies, timeout);
+  }
+
+  const quality = typeof input.quality === 'string' ? input.quality : 'auto';
+  let url: URL;
+  if (platform === 'wy') {
+    if (action === '/song/search') {
+      url = makeUrl('https://music.163.com/api/cloudsearch/pc', { s: id, type: '1', limit: '10', offset: '0' });
+    } else {
+      if (!/^\d+$/.test(id)) throw new ApiError(400, 'input', 'Invalid id');
+      if (action === '/song/lyric') {
+        url = makeUrl('https://music.163.com/api/song/lyric', { id, lv: '-1', tv: '-1', rv: '-1', yv: '-1' });
+      } else {
+        const level = Object.hasOwn(wyQuality, quality) ? wyQuality[quality] : undefined;
+        if (!level) throw new ApiError(400, 'input', 'Unsupported quality');
+        url = makeUrl('https://music.163.com/api/song/enhance/player/url/v1', { ids: '[' + id + ']', level, encodeType: 'flac' });
+      }
+    }
+  } else if (action === '/song/search') {
+    url = makeUrl('https://search.kuwo.cn/r.s', {
+      all: id, ft: 'music', itemset: 'web_2013', client: 'kt', pn: '0', rn: '10', rformat: 'json', encoding: 'utf8',
+    });
+  } else {
+    const rid = id.replace(/^MUSIC_/, '');
+    if (!/^\d+$/.test(rid)) throw new ApiError(400, 'input', 'Invalid id');
+    if (action === '/song/url' && quality !== 'auto') throw new ApiError(400, 'input', 'Explicit quality is unavailable');
+    url = action === '/song/url'
+      ? makeUrl('https://www.kuwo.cn/api/v1/www/music/playUrl', { mid: rid, type: 'music', httpsStatus: '1' })
+      : makeUrl('https://m.kuwo.cn/newh5/singles/songinfoandlrc', { musicId: rid, httpsStatus: '1' });
+  }
+  return requestPlatform(url, cookies, timeout);
+}
+
+function makeUrl(base: string, query: Record<string, string>): URL {
+  const url = new URL(base);
+  url.search = new URLSearchParams(query).toString();
+  return url;
+}
+
+async function requestPlatform(url: URL, cookies: Cookies, timeout: number): Promise<Result> {
+  try {
+    const host = url.hostname.endsWith('.kuwo.cn') ? 'https://www.kuwo.cn/' : 'https://music.163.com/';
+    const cookie = Object.entries(cookies).map(([name, value]) => name + '=' + value).join('; ');
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json, text/plain', Referer: host, ...(cookie ? { Cookie: cookie } : {}) },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeout),
+    });
+    const raw = await response.text();
+    let data: unknown = raw || null;
+    try { data = JSON.parse(raw); } catch { /* Preserve text responses. */ }
+    const fields = record(data);
+    const failed = !response.ok || fields.success === false ||
+      (typeof fields.code === 'number' && fields.code !== 0 && fields.code !== 200);
+    return upstreamResult(response.status, data, failed);
+  } catch (error) {
+    if (error instanceof Error && error.name === 'TimeoutError') throw new ApiError(504, 'timeout', 'Upstream request timed out');
+    throw new ApiError(502, 'upstream', 'Platform request failed');
+  }
+}
