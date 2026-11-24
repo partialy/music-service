@@ -1,0 +1,10 @@
+{
+  "name": "music-wy",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "start": "node bootstrap.cjs" },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "NeteaseCloudMusicApi": "file:../upstream-sources/wy/NeteaseCloudMusicApi-4.34.1.tgz"
+  }
+}

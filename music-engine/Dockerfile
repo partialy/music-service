@@ -1,13 +1,22 @@
 FROM golang:1.25.5-bookworm AS build
 WORKDIR /src
-COPY go.mod go.sum ./
-RUN go mod download
-COPY . .
+COPY upstream-sources/go/ /archives/go/
+COPY upstream-sources/SHA256SUMS /archives/SHA256SUMS
+RUN cd /archives && grep "  go/" SHA256SUMS | sha256sum -c -
+RUN mkdir -p /proxy/github.com/guohuiyuan/music-lib/@v /proxy/golang.org/x/text/@v && \
+    for ext in zip mod info; do \
+      cp /archives/go/music-lib-v1.1.3-0.20261122145328-3c48a6bb2394.$ext /proxy/github.com/guohuiyuan/music-lib/@v/v1.1.3-0.20261122145328-3c48a6bb2394.$ext; \
+      cp /archives/go/x-text-v0.39.0.$ext /proxy/golang.org/x/text/@v/v0.39.0.$ext; \
+    done
+ENV GOPROXY=file:///proxy GOSUMDB=off GOTOOLCHAIN=local
+COPY music-engine/go.mod music-engine/go.sum ./
+RUN go mod download && go mod verify
+COPY music-engine/ ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/music-go .
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/music-go /usr/local/bin/music-go
-COPY LICENSE.upstream /usr/share/doc/music-go/LICENSE.upstream
+COPY music-engine/LICENSE.upstream /usr/share/doc/music-go/LICENSE.upstream
 ENV MUSIC_GO_HOST=0.0.0.0 MUSIC_GO_PORT=3201
 USER 65532:65532
 EXPOSE 3201

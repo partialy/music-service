@@ -7,6 +7,8 @@ services:
     ports:
       - "${MUSIC_SERVICE_BIND:-127.0.0.1}:3200:3200"
     environment:
+      MUSIC_WY_URL: http://music-wy:3203
+      MUSIC_WY_TIMEOUT_MS: ${MUSIC_WY_TIMEOUT_MS:-30000}
       MUSIC_KG_URL: http://music-kg:3202
       MUSIC_KG_TIMEOUT_MS: ${MUSIC_KG_TIMEOUT_MS:-30000}
       MUSIC_GO_URL: http://music-go:3201
@@ -21,7 +23,8 @@ services:
       - music-network
   music-go:
     build:
-      context: ./music-engine
+      context: .
+      dockerfile: music-engine/Dockerfile
     restart: unless-stopped
     environment:
       MUSIC_GO_HOST: 0.0.0.0
@@ -44,7 +47,8 @@ services:
       - music-network
   music-kg:
     build:
-      context: ./music-kg
+      context: .
+      dockerfile: music-kg/Dockerfile
     restart: unless-stopped
     environment:
       HOST: 0.0.0.0
@@ -57,7 +61,22 @@ services:
       retries: 3
     networks:
       - music-network
-# Reserved (not instantiated): music-wy:3203.
+  music-wy:
+    build:
+      context: .
+      dockerfile: music-wy/Dockerfile
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3203
+      WY_ANONYMOUS_INIT: "false"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3203/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    networks:
+      - music-network
 networks:
   music-network:
     driver: bridge
