@@ -14,7 +14,7 @@ export function requestLogger(db: Database.Database): RequestHandler {
     const prefix = req.path.split('/').filter(Boolean);
     const managed = prefix[0] === 'proxy';
     const module = prefix[managed ? 1 : 0] ?? 'unknown';
-    if (!['lib','kg'].includes(module)) return next();
+    if (!['lib','kg','wy'].includes(module)) return next();
     res.set('X-Request-Id', id);
     function save(cancelled: boolean) {
       res.off('finish', finished);

@@ -60,7 +60,7 @@ export function requestLogMiddleware(config: SystemConfigService, db: Database.D
   `);
 
   return (req, res, next) => {
-    if (/^\/api\/v1\/(?:lib|kg|proxy\/(?:lib|kg)|admin\/(?:credentials|music))(?:\/|\?|$)/.test(req.originalUrl)) return next();
+    if (/^\/api\/v1\/(?:lib|kg|wy|proxy\/(?:lib|kg|wy)|admin\/(?:credentials|music))(?:\/|\?|$)/.test(req.originalUrl)) return next();
     const started = Date.now();
     let responseBody: unknown = null;
     const originalJson = res.json.bind(res);
