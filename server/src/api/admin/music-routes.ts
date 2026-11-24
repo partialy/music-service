@@ -24,8 +24,8 @@ export function createMusicAdminRoutes(db: Database.Database, credentials: Crede
   router.get('/credentials', (_req, res) => respond(res, 200, 'success', 'OK', credentials.list()));
   router.put('/credentials/:platform', (req, res) => {
     const { platform, adapter } = credentialTarget(req.params.platform, req.query.adapter);
-    const parsed = z.object({ cookie: z.string().min(1).max(16384) }).safeParse(req.body);
-    if (!parsed.success) throw new ApiError(400, 'input', 'Invalid Cookie');
+    const parsed = z.object({ cookie: z.string() }).safeParse(req.body);
+    if (!parsed.success) throw new ApiError(400, 'input', 'Cookie 必须为字符串');
 
     credentials.save(platform, adapter, parsed.data.cookie);
     respond(res, 200, 'success', 'OK', null);

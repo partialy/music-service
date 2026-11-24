@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { MusicLoginDialog } from './MusicLoginDialog';
+import { validateCookie } from './validate-cookie';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Form, Input, Tabs, Row, Select, Space, Statistic, Table, Tag, App } from 'antd';
 import { request } from '../../api/client';
@@ -60,6 +61,7 @@ export function MusicOperationsPage() {
   const { message: toast } = App.useApp();
   const [form] = Form.useForm<{ target: string; cookie: string }>();
 
+  const [savingCookie, setSavingCookie] = useState(false);
   const refresh = () => setReload((n) => n + 1);
   useEffect(() => {
     let active = true;
@@ -133,16 +135,39 @@ export function MusicOperationsPage() {
       {tab === 'cookies' && <Space direction="vertical" size={20} style={{ width: '100%' }}>
         <Card title="配置 Cookie" extra={<Button disabled={!engineAvailable} onClick={() => setLoginOpen(true)}>扫码登录</Button>}>
           <Form form={form} layout="vertical" onFinish={async ({ target, cookie }) => {
-            const { platform, adapter } = cookieTarget(target);
-            if (await mutate('/credentials/' + platform + suffix(adapter), { method: 'PUT', body: { cookie } })) {
-              form.resetFields(['cookie']);
+            const checked = validateCookie(cookie, target);
+            if (!checked.ok) {
+              form.setFields([{ name: 'cookie', errors: [checked.message] }]);
+              return;
             }
+            const { platform, adapter } = cookieTarget(target);
+            setSavingCookie(true);
+            try {
+              if (await mutate('/credentials/' + platform + suffix(adapter), { method: 'PUT', body: { cookie: checked.value } })) {
+                form.resetFields(['cookie']);
+              }
+            } finally { setSavingCookie(false); }
           }}>
             <Form.Item name="target" label="引擎 / 音源" rules={[{ required: true }]}>
               <Select showSearch optionFilterProp="label" placeholder="选择独立 Cookie 配置" options={cookieTargets} />
             </Form.Item>
-            <Form.Item name="cookie" label="Cookie" rules={[{ required: true }]}><Input.Password autoComplete="off" /></Form.Item>
-            <Button type="primary" htmlType="submit">保存 Cookie</Button>
+            <Form.Item name="cookie" label="Cookie" dependencies={['target']} validateTrigger={['onChange', 'onBlur']}
+              extra="格式：key=value; key2=value2。仅填写请求 Cookie 的值，不包含请求头名称。Spotify 支持 JSON 配置。"
+              rules={[{ validator: (_, value) => {
+                const checked = validateCookie(value, form.getFieldValue('target'));
+                return checked.ok ? Promise.resolve() : Promise.reject(new Error(checked.message));
+              } }]}>
+              <Input.Password autoComplete="off" placeholder="key=value; key2=value2"
+                onPaste={event => {
+                  // A single-line input silently removes pasted line breaks.
+                  const pasted = event.clipboardData.getData('text');
+                  if (/[\x00-\x1F\x7F-\x9F\u2028\u2029]/.test(pasted)) {
+                    event.preventDefault();
+                    form.setFields([{ name: 'cookie', errors: ['Cookie 不能包含换行、Tab 或其他控制字符，请复制单行请求 Cookie'] }]);
+                  }
+                }} />
+            </Form.Item>
+            <Button type="primary" htmlType="submit" loading={savingCookie}>保存 Cookie</Button>
           </Form>
         </Card>
         <Table rowKey={(row) => row.platform + ':' + row.adapter} dataSource={cookies} loading={loading} scroll={{ x: 520 }}

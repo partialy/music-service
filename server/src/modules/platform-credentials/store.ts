@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { ApiError } from '../../api/types';
 import { cookieMap, type Cookies } from '../music/types';
+import { validateCookie } from './validate-cookie';
 
 interface Row { platform: string; adapter: string; sealed: string; enabled: number; updated_at: number }
 export class CredentialStore {
@@ -13,8 +14,11 @@ export class CredentialStore {
     return this.db.prepare('SELECT platform, adapter, enabled, updated_at FROM credentials ORDER BY platform, adapter').all();
   }
   save(platform: string, adapter: string, cookie: string): void {
+    const target = adapter === 'lib' || !adapter ? 'lib-' + platform : adapter;
+    const validation = validateCookie(cookie, target);
+    if (!validation.ok) throw new ApiError(400, 'input', validation.message);
     if (!this.key) throw new ApiError(503, 'credentials', 'Cookie encryption key is not configured');
-    if (!cookie.trim() || cookie.length > 16384 || /[\r\n]/.test(cookie)) throw new ApiError(400, 'input', 'Invalid credential');
+    cookie = validation.value;
 
     const nonce = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.key, nonce);
