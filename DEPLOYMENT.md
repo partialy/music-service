@@ -1,0 +1,282 @@
+# music-service Docker Compose 手动部署指南
+
+适用于 Linux Docker 服务器，包含 Server/Admin、Go、KG、WY 四个服务。以下示例使用服务器 192.168.9.18、SSH 端口 22、部署目录 /opt/music-service，首次部署前确认端口和目录未被其他项目使用。
+
+## 1. 服务架构
+
+| 服务名 | 容器端口 | 宿主机端口 | 用途 |
+| --- | --- | --- | --- |
+| music-service | 3200 | 192.168.9.18:3200 | NodeBase Server、Admin、统一 API、日志 |
+| music-go | 3201 | 不映射 | music-lib Go 引擎（13 个音源） |
+| music-kg | 3202 | 不映射 | KuGouMusicApi 1.6.3 |
+| music-wy | 3203 | 不映射 | NeteaseCloudMusicApi 4.34.1 |
+
+生产环境 Admin 和 API 共用 3200，5200 仅为本地开发端口。三个引擎通过 Docker 内部网络访问，不需要映射到宿主机。
+
+## 2. 准备环境
+
+服务器需要 Docker Engine、Docker Compose V2、tar、openssl、curl，且能够访问基础镜像仓库、npm/pnpm 依赖源。建议首次构建预留至少 4 GB 内存和 10 GB 可用磁盘（经验建议，并非硬性要求）。服务器不需要安装 Node.js、Go、MySQL 或 Redis。
+
+登录 Linux 后执行：
+
+```bash
+docker version
+docker compose version
+uname -m
+df -h /opt
+free -h
+ss -lntp | grep ':3200 ' || true
+docker ps --format '{{.Names}} {{.Ports}}'
+```
+
+如 3200 已被占用，请参照第 6 节修改宿主机端口，不要停止其他项目。
+
+## 3. 上传项目源码
+
+### 3.1 Windows 打包（PowerShell）
+
+在本机项目根目录执行：
+
+```powershell
+Set-Location 'E:\Projects\Git\music-service'
+git status --short
+git log -1 --oneline
+
+$revision = (git rev-parse --short HEAD).Trim()
+$archive = Join-Path $env:TEMP "music-service-$revision.tar.gz"
+git archive --format=tar.gz --output=$archive HEAD
+Get-FileHash $archive -Algorithm SHA256
+```
+
+git archive 仅包含当前已提交的 Git 文件；若有需要部署的未提交改动，请先检查并提交。正常情况下不包含真实 .env、node_modules、数据库、忽略的 docs/ 工作资料；upstream-sources/ 原版归档已纳入 Git，必须随项目一起上传。
+
+使用现有 SSH 客户端（例如 WinSCP），通过 SFTP 上传上述 tar.gz 到服务器 /tmp/。连接参数：192.168.9.18、22、root，选择本机已有 SSH 私钥。首次连接应核对服务器指纹。不要将私钥上传服务器或放入项目归档。
+
+### 3.2 Linux 解压
+
+首次部署使用空目录，避免覆盖其他项目。将下面的 <revision> 替换为 Windows 输出的 Git 短提交号：
+
+```bash
+mkdir -p /opt/music-service
+cd /opt/music-service
+tar -xzf /tmp/music-service-<revision>.tar.gz
+ls -la
+cd upstream-sources
+sha256sum -c SHA256SUMS
+cd ..
+```
+
+注意：命令中的 <revision> 是占位符，必须先替换。已有部署使用第 8 节更新流程，不要直接覆盖现有配置。
+
+解压后应包含 compose.yaml、Dockerfile、.env.example、server/、admin/、music-engine/、music-kg/、music-wy/、upstream-sources/。全部源码校验应为 OK。
+
+## 4. 创建生产环境配置
+
+进入项目目录后执行以下命令。仅首次部署且不存在 .env 时生成密钥，后续升级必须保留原文件。
+
+```bash
+cd /opt/music-service
+
+if [ ! -e .env ]; then
+  (
+    umask 077
+    cat > .env <<EOF
+MUSIC_SERVICE_BIND=192.168.9.18
+MUSIC_GO_TOKEN=$(openssl rand -hex 32)
+MUSIC_ADMIN_TOKEN=$(openssl rand -hex 32)
+COOKIE_ENCRYPTION_KEY=$(openssl rand -hex 32)
+MUSIC_GO_TIMEOUT_MS=30000
+MUSIC_GO_MAX_CONCURRENT=16
+MUSIC_GO_MAX_RESPONSE_BYTES=33554432
+MUSIC_KG_TIMEOUT_MS=30000
+MUSIC_WY_TIMEOUT_MS=30000
+EOF
+  )
+fi
+
+chmod 600 .env
+```
+
+| 变量 | 说明 |
+| --- | --- |
+| MUSIC_SERVICE_BIND | 宿主机绑定地址；默认 127.0.0.1，此处设为服务器的 LAN IP |
+| MUSIC_GO_TOKEN | Go 内部 HTTP 调用密钥，至少 16 字符 |
+| MUSIC_ADMIN_TOKEN | 受保护的音乐管理操作密钥，至少 16 字符，不等于全站 Admin 登录密码 |
+| COOKIE_ENCRYPTION_KEY | Cookie 加密密钥，必须为 64 位十六进制字符 |
+| MUSIC_GO_TIMEOUT_MS | Go 请求超时（毫秒） |
+| MUSIC_GO_MAX_CONCURRENT | Go 最大并发数 |
+| MUSIC_GO_MAX_RESPONSE_BYTES | 引擎响应大小上限，默认 32 MiB；JS 网关也复用此限制 |
+| MUSIC_KG_TIMEOUT_MS / MUSIC_WY_TIMEOUT_MS | JS 引擎超时（毫秒） |
+
+注意：COOKIE_ENCRYPTION_KEY 更换后旧数据库中的加密 Cookie 将无法正常读取。备份 .env 时应安全保管，不得提交 Git 或向外公开。容器内部引擎地址由 compose.yaml 自动配置，无需另行填写。
+
+**安全边界：** 当前 Admin 并非全站登录鉴权保护，MUSIC_ADMIN_TOKEN 不能替代网关认证。仅在可信局域网试用，确保路由器没有端口转发、宿主机防火墙仅允许可信客户端。若需公网访问，应先配置可信 HTTPS 反向代理和访问认证，并限制管理端及托管代理接口。
+
+## 5. 构建和启动
+
+在部署目录中执行：
+
+```bash
+cd /opt/music-service
+docker compose -p music-service config --quiet
+docker compose -p music-service build
+docker compose -p music-service up -d
+docker compose -p music-service ps
+```
+
+也可以合并为：
+
+```bash
+docker compose -p music-service up -d --build
+```
+
+首次构建需要下载基础镜像、JS 第三方依赖、pnpm 和系统依赖。三个音乐上游本体从 upstream-sources/ 本地归档构建，不再依赖原 GitHub 仓库或 WY npm 发布包。Go 模块也使用本地文件代理。
+
+预期四个容器均处于运行状态，健康检查最终显示 healthy。初次启动可能短暂处于 starting 状态。
+
+## 6. 访问与验收
+
+| 页面 | 地址 |
+| --- | --- |
+| Admin | http://192.168.9.18:3200/ |
+| 统一接口文档 | http://192.168.9.18:3200/api-docs |
+| 原版接口文档 | http://192.168.9.18:3200/upstream-api-docs |
+| KG 原版文档 | http://192.168.9.18:3200/upstream-docs/kg/docs/ |
+| WY 原版文档 | http://192.168.9.18:3200/upstream-docs/wy/docs/ |
+
+在服务器执行以下检查：
+
+```bash
+BASE=http://192.168.9.18:3200
+curl -fsS "$BASE/api/v1/health"
+curl -fsS "$BASE/api/v1/lib/platform/list"
+curl -fsS "$BASE/api/v1/admin/music/engine/kg"
+curl -fsS "$BASE/api/v1/admin/music/engine/wy"
+
+curl -fsS "$BASE/api/v1/kg/search/hot"
+curl -fsS "$BASE/api/v1/wy/search/hot"
+
+curl -fsS -o /dev/null -w 'KG docs HTTP %{http_code}\n' "$BASE/upstream-docs/kg/docs/"
+curl -fsS -o /dev/null -w 'WY docs HTTP %{http_code}\n' "$BASE/upstream-docs/wy/docs/"
+```
+
+检查标准：主服务 health 返回成功；Go 平台列表包含 13 个音源；KG/WY 引擎状态 available=true；两个热搜接口 HTTP 成功且原生业务状态正常（KG data.status=1、WY data.code=200）；文档入口返回 HTTP 200。最后使用浏览器打开 Admin，检查原版文档的 iframe 能否加载正文。
+
+如果 3200 已被占用，可编辑 compose.yaml 中 music-service 的 ports，将：
+
+```yaml
+- "${MUSIC_SERVICE_BIND:-127.0.0.1}:3200:3200"
+```
+
+改为（例如 13200）：
+
+```yaml
+- "${MUSIC_SERVICE_BIND:-127.0.0.1}:13200:3200"
+```
+
+随后执行 docker compose -p music-service up -d music-service。访问地址使用 13200，容器端口及三个引擎地址保持不变。
+
+## 7. 日常运维
+
+```bash
+cd /opt/music-service
+docker compose -p music-service ps
+docker compose -p music-service logs --tail=100
+docker compose -p music-service logs -f music-service
+docker compose -p music-service logs --tail=100 music-go music-kg music-wy
+
+docker compose -p music-service restart music-service
+docker compose -p music-service restart music-wy
+
+# 停止（保留数据卷）
+docker compose -p music-service stop
+
+# 恢复
+docker compose -p music-service up -d
+
+# 移除容器与网络，保留数据卷
+docker compose -p music-service down
+```
+
+不要使用 docker compose down -v，除非明确需要删除全部业务数据。不要为本项目清理其他项目容器、镜像和数据卷。
+
+## 8. 数据备份与版本更新
+
+SQLite 数据位于主容器 /app/data，使用 Compose 命名卷 music-data（固定项目名下实际通常为 music-service_music-data）。更新前备份数据与 .env。下面为短暂停机的一致性备份方法：
+
+```bash
+cd /opt/music-service
+umask 077
+BACKUP="/opt/music-service-backups/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$BACKUP/data"
+cp .env "$BACKUP/.env"
+CID=$(docker compose -p music-service ps -q music-service)
+# 必须先确认 CID 非空
+test -n "$CID" || exit 1
+docker compose -p music-service stop music-service
+docker cp "$CID:/app/data/." "$BACKUP/data/"
+docker compose -p music-service up -d music-service
+```
+
+确认备份成功后再升级。若复制失败，应先恢复主服务并检查备份，不要继续升级。备份目录包含敏感数据，应限制权限并额外保存到安全位置。
+
+推荐将新版本源码解压到独立版本目录（例如 /opt/music-service-releases/<revision>），从旧部署复制 .env，校验源码后使用相同的 Compose 项目名：
+
+```bash
+# 将 NEW 改为已解压的实际新版本路径
+NEW=/opt/music-service-releases/NEW_REVISION
+cp /opt/music-service/.env "$NEW/.env"
+chmod 600 "$NEW/.env"
+cd "$NEW"
+(cd upstream-sources && sha256sum -c SHA256SUMS)
+docker compose -p music-service config --quiet
+docker compose -p music-service build
+docker compose -p music-service up -d
+docker compose -p music-service ps
+```
+
+固定 -p music-service 可复用原来的命名卷与容器项目，升级后在新版本目录执行运维命令。保留上一版本源码和备份。若要回退，回到上一版本目录重新构建/启动；数据库结构不兼容时，需先用升级前备份恢复，不能保证仅回滚镜像即可恢复旧数据库。
+
+单独升级一个引擎时，在当前版本目录运行：
+
+```bash
+docker compose -p music-service up -d --build --no-deps music-go
+docker compose -p music-service up -d --build --no-deps music-kg
+docker compose -p music-service up -d --build --no-deps music-wy
+```
+
+仅更新 Node/Admin 时使用：
+
+```bash
+docker compose -p music-service up -d --build --no-deps music-service
+```
+
+## 9. 常见问题
+
+| 现象 | 排查方式 |
+| --- | --- |
+| Compose 配置报缺少变量 | 检查根目录 .env 是否存在，三项密钥是否按要求生成；执行 config --quiet |
+| 浏览器无法访问 | 检查宿主机绑定 IP、3200 是否占用、防火墙、局域网连通性及容器状态 |
+| 主服务正常，某音源返回 503 | 检查对应容器日志、健康状态及内部网络；托管代理还需检查专属 Cookie 是否配置 |
+| Go 构建失败 | 检查 upstream-sources/go/ 归档、SHA256 与 go.sum；不需要重新下载 music-lib |
+| KG/WY 构建卡在依赖安装 | 检查服务器镜像仓库、npm/pnpm 依赖源网络和 DNS；本地源码备份不含 JS 全部传递依赖 |
+| 原版文档打不开 | 确认 KG/WY 容器健康、/upstream-docs 路径可访问；文档正文依赖运行中的对应引擎，Docsify 核心资源已本地化 |
+| 热搜、搜索等上游失败 | 检查引擎到对应音乐平台的网络、上游业务状态与账号权限，不等于 Docker 部署失败 |
+| Cookie 无法解密 | 核对是否误更换 COOKIE_ENCRYPTION_KEY，恢复原密钥 |
+
+部署不保证上游平台业务永久可用。源码备份和升级方法见 upstream-sources/README.md，许可证及授权要求见 README.md。
+
+## 10. 最短部署流程
+
+上传并解包已提交源码，按第 4 节生成 .env，然后：
+
+```bash
+cd /opt/music-service
+docker compose -p music-service config --quiet
+docker compose -p music-service up -d --build
+docker compose -p music-service ps
+```
+
+浏览器访问 http://192.168.9.18:3200/ 。
+
+本指南依据当前仓库配置编写，服务器 192.168.9.18 的实际端口、环境和 Docker 部署状态仍需手动确认。

@@ -4,6 +4,8 @@ NodeBase Server / Admin + 独立原生 Go music-lib 服务。Go 已接入 13 个
 
 ## Docker Compose
 
+完整操作步骤（上传源码、环境配置、启动、验收、备份与升级）：[手动部署指南](DEPLOYMENT.md)。
+
 1. 复制根目录 .env.example 为 .env，填写不同的 MUSIC_GO_TOKEN、MUSIC_ADMIN_TOKEN（至少 16 位随机字符）和 COOKIE_ENCRYPTION_KEY（64 位十六进制；已有数据库沿用原密钥）。
 2. docker compose up -d --build
 3. http://127.0.0.1:3200/ 进入 Admin，接口文档页面可试调 GET/POST 音乐 API。
