@@ -91,7 +91,7 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
   });
   const publicCors = cors({ origin: '*' });
   app.use((req, res, next) => {
-    const publicPath = /^\/api\/v1\/(?:lib|kg|wy)(?:\/|$)/.test(req.path) || req.path === '/api/v1/visits' ||
+    const publicPath = /^\/api\/v1\/(?:lib|kg|kg-lite|wy)(?:\/|$)/.test(req.path) || req.path === '/api/v1/visits' ||
       req.path.startsWith('/api/v1/uploads/') ||
       req.path === '/api/v1/site-settings' || req.path === '/api/v1/dictionaries' ||
       /^\/api\/v1\/files\/[^/]+\/content$/.test(req.path) ||
@@ -113,7 +113,10 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
   const wy = new WyClient(config);
   app.use('/api/v1/wy', wyRouter(wy));
   app.use('/api/v1/proxy/wy', wyRouter(wy, credentials));
-  app.use('/api/v1/admin', createMusicAdminRoutes(db, credentials, engine, config.musicAdminToken, kg, wy));
+  const kgLite = new KgClient(config, 'kg-lite');
+  app.use('/api/v1/kg-lite', kgRouter(kgLite));
+  app.use('/api/v1/proxy/kg-lite', kgRouter(kgLite, credentials));
+  app.use('/api/v1/admin', createMusicAdminRoutes(db, credentials, engine, config.musicAdminToken, kg, wy, kgLite));
   app.use('/api/v1/admin', createAdminRoutes(
     services.systemConfig, services.configs,
     services.siteSettings, services.requestLogs, services.files, services.menus, services.dashboard, services.visits,

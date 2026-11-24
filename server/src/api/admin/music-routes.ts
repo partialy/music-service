@@ -12,14 +12,14 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 const filters = z.object({
   from: z.coerce.number().int().nonnegative().optional(),
   to: z.coerce.number().int().nonnegative().optional(),
-  module: z.enum(['kg', 'lib', 'wy']).optional(),
+  module: z.enum(['kg', 'kg-lite', 'lib', 'wy']).optional(),
   platform: z.string().max(32).optional(),
   mode: z.enum(['direct', 'proxy']).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().nonnegative().default(0),
 });
 
-export function createMusicAdminRoutes(db: Database.Database, credentials: CredentialStore, engine: MusicEngineClient, adminToken?: string, kg?: KgClient, wy?: WyClient) {
+export function createMusicAdminRoutes(db: Database.Database, credentials: CredentialStore, engine: MusicEngineClient, adminToken?: string, kg?: KgClient, wy?: WyClient, kgLite?: KgClient) {
   const router = express.Router();
   router.get('/credentials', (_req, res) => respond(res, 200, 'success', 'OK', credentials.list()));
   router.put('/credentials/:platform', (req, res) => {
@@ -37,6 +37,7 @@ export function createMusicAdminRoutes(db: Database.Database, credentials: Crede
   });
 
   router.get('/music/engine/wy', async (_req,res) => respond(res,200,'success','OK',{available: await wy?.health() ?? false,version:'4.34.1',upstream:'f653cc3ba2b5d63a098d7e7c3e077796848fad94'}));
+  router.get('/music/engine/kg-lite', async (_req,res) => respond(res,200,'success','OK',{available: await kgLite?.health() ?? false,version:'1.6.3',upstream:'786fe07514b99158d19b24f7f5cea11977a1db67',platform:'lite'}));
   router.get('/music/engine/kg', async (_req,res) => respond(res,200,'success','OK',{available: await kg?.health() ?? false,version:'1.6.3',upstream:'786fe07514b99158d19b24f7f5cea11977a1db67'}));
   router.get('/music/engine', async (_req, res) => {
     try { respond(res, 200, 'success', 'OK', { available: true, ...(await engine.health() as object) }); }
@@ -51,10 +52,11 @@ export function createMusicAdminRoutes(db: Database.Database, credentials: Crede
       if (result?.code !== 200) throw new ApiError(502,'upstream','WY search failed');
       return respond(res,200,'success','Upstream reachable',null);
     }
-    if (adapter === 'kg') {
-      if (!kg) throw new ApiError(503,'server','KG engine unavailable');
-      const credential = credentials.readRaw('kg','kg',true);
-      const result = JSON.parse(await kg.call('/search',new URLSearchParams({keywords:'music',type:'song'}),credential));
+    if (adapter === 'kg' || adapter === 'kg-lite') {
+      const client = adapter === 'kg-lite' ? kgLite : kg;
+      if (!client) throw new ApiError(503,'server','KG engine unavailable');
+      const credential = credentials.readRaw('kg',adapter,true);
+      const result = JSON.parse(await client.call('/search',new URLSearchParams({keywords:'music',type:'song'}),credential));
       if (result?.status === 0 || result?.error_code > 0) throw new ApiError(502,'upstream','KG search failed');
       return respond(res,200,'success','Upstream reachable',null);
     }
@@ -142,7 +144,7 @@ export function createMusicAdminRoutes(db: Database.Database, credentials: Crede
 }
 
 function credentialTarget(platform: unknown, requestedAdapter: unknown) {
-  if (!isPlatform(platform) || (requestedAdapter !== undefined && requestedAdapter !== 'lib' && !(platform === 'kg' && requestedAdapter === 'kg') && !(platform === 'wy' && requestedAdapter === 'wy'))) {
+  if (!isPlatform(platform) || (requestedAdapter !== undefined && requestedAdapter !== 'lib' && !(platform === 'kg' && (requestedAdapter === 'kg' || requestedAdapter === 'kg-lite')) && !(platform === 'wy' && requestedAdapter === 'wy'))) {
     throw new ApiError(400, 'input', 'Unknown platform or adapter');
   }
   return { platform, adapter: typeof requestedAdapter === 'string' ? requestedAdapter : '' };

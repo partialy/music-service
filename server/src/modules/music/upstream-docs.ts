@@ -16,6 +16,10 @@ const specs = {
     files: { ...commonFiles, 'docs/home.md': 'text/markdown; charset=utf-8',
       'docs/favicon.ico': 'image/x-icon', 'docs/icon.png': 'image/png' },
     examples: ['/search', '/comment/music'] },
+  'kg-lite': { title: '酷狗概念版 API', version: '1.6.3', home: 'README.md',
+    repo: 'https://github.com/MakcRe/KuGouMusicApi',
+    files: { ...commonFiles, 'docs/README.md': 'text/markdown; charset=utf-8' },
+    examples: ['/search', '/top/song'] },
   kg: { title: '酷狗音乐 API', version: '1.6.3', home: 'README.md',
     repo: 'https://github.com/MakcRe/KuGouMusicApi',
     files: { ...commonFiles, 'docs/README.md': 'text/markdown; charset=utf-8' },
@@ -78,6 +82,7 @@ function homeHtml(html: string, engine: Engine) {
     if ((spec.examples as readonly string[]).includes(route)) return 'href="/api/v1/' + engine + target + '"';
     return 'aria-disabled="true" title="此示例未在管理端公开"';
   });
+  if (engine === 'kg-lite') safe = safe.replace(/酷狗音乐 API/g, spec.title);
   if (engine === 'wy') {
     safe = safe.replace('<span id="api-version"></span>', '<span id="api-version">v' + spec.version + '</span>');
     safe = safe.replace('<span id="current-url"></span>', '<span id="current-url">' + prefix + engine + '/</span>');
@@ -101,12 +106,12 @@ function docsHtml(html: string, engine: Engine, nonce: string) {
 export function upstreamDocsRouter(config: AppConfig) {
   const router = express.Router();
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
-  router.get(/^\/(wy|kg)$/, (req, res) => { res.redirect(308, prefix + req.params[0] + '/'); });
-  router.get(/^\/(wy|kg)\/(.*)$/, async (req, res) => {
+  router.get(/^\/(wy|kg|kg-lite)$/, (req, res) => { res.redirect(308, prefix + req.params[0] + '/'); });
+  router.get(/^\/(wy|kg|kg-lite)\/(.*)$/, async (req, res) => {
     const engine = req.params[0] as Engine;
     const resource = req.params[1] ?? '';
     const spec = specs[engine];
-    const url = engine === 'wy' ? config.musicWyUrl : config.musicKgUrl;
+    const url = engine === 'wy' ? config.musicWyUrl : engine === 'kg-lite' ? config.musicKgLiteUrl : config.musicKgUrl;
     if (resource === 'docs') return res.redirect(308, prefix + engine + '/docs/');
     const asset = assets[resource as keyof typeof assets];
     if (Object.hasOwn(assets, resource) && asset) {

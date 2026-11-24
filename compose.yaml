@@ -9,6 +9,8 @@ services:
     environment:
       MUSIC_WY_URL: http://music-wy:3203
       MUSIC_WY_TIMEOUT_MS: ${MUSIC_WY_TIMEOUT_MS:-30000}
+      MUSIC_KG_LITE_URL: http://music-kg-lite:3204
+      MUSIC_KG_LITE_TIMEOUT_MS: ${MUSIC_KG_LITE_TIMEOUT_MS:-30000}
       MUSIC_KG_URL: http://music-kg:3202
       MUSIC_KG_TIMEOUT_MS: ${MUSIC_KG_TIMEOUT_MS:-30000}
       MUSIC_GO_URL: http://music-go:3201
@@ -56,6 +58,22 @@ services:
       platform: ""
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3202/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    networks:
+      - music-network
+  music-kg-lite:
+    build:
+      context: .
+      dockerfile: music-kg/Dockerfile
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3204
+      platform: lite
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3204/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 20s
       timeout: 5s
       retries: 3

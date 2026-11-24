@@ -24,7 +24,7 @@ export function kgRouter(client: KgClient, managed?: CredentialStore) {
         params.set(key,value);
       }
       if (action.path === '/search' && !(params.get('keywords') || params.get('keyword'))?.trim()) throw new ApiError(400,'input','keywords required');
-      const credential = managed ? managed.readRaw('kg','kg',true) : req.get('X-Music-Credential') ?? '';
+      const credential = managed ? managed.readRaw('kg',client.variant,true) : req.get('X-Music-Credential') ?? '';
       if (credential.length > 16384 || /[\r\n]/.test(credential)) throw new ApiError(400,'input','Invalid KG credential');
       if (action.credential && !credential) throw new ApiError(400,'input','Own KG credential required');
       rawSuccess(res,await client.call(action.path,params,credential));

@@ -10,20 +10,22 @@ function unsafe(value: unknown, secrets: string[]): boolean {
   return false;
 }
 export class KgClient {
-  constructor(private config: AppConfig) {}
+  constructor(private config: AppConfig, readonly variant: 'kg' | 'kg-lite' = 'kg') {}
+  private get url() { return this.variant === 'kg-lite' ? this.config.musicKgLiteUrl : this.config.musicKgUrl; }
+  private get timeoutMs() { return this.variant === 'kg-lite' ? this.config.musicKgLiteTimeoutMs : this.config.musicKgTimeoutMs; }
   async health(): Promise<boolean> {
     try {
-      const r = await fetch(this.config.musicKgUrl + '/', { signal: AbortSignal.timeout(2500), redirect: 'error' });
+      const r = await fetch(this.url + '/', { signal: AbortSignal.timeout(2500), redirect: 'error' });
       await r.body?.cancel(); return r.ok;
     } catch { return false; }
   }
   async call(path: string, params: URLSearchParams, credential = ''): Promise<string> {
-    const signal = AbortSignal.timeout(this.config.musicKgTimeoutMs);
+    const signal = AbortSignal.timeout(this.timeoutMs);
     const query = params.toString();
     try {
       const cookie = Object.entries(cookieMap(credential)).map(([k,v]) => k + '=' + v).join('; ');
       if (credential && !cookie) throw new ApiError(400, 'input', 'Invalid KG Cookie');
-      const response = await fetch(this.config.musicKgUrl + path + (query ? '?' + query : ''), {
+      const response = await fetch(this.url + path + (query ? '?' + query : ''), {
         headers: { Accept: 'application/json', ...(cookie ? { Cookie: cookie } : {}) }, signal, redirect: 'error',
       });
       const chunks: Uint8Array[] = [];

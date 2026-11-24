@@ -19,11 +19,11 @@ async function main() {
   await once(mock,'listening');
   const u='http://127.0.0.1:'+mock.address().port;
   const db=openDatabase(':memory:');
-  const c=loadConfig({MUSIC_WY_URL:u,MUSIC_KG_URL:u});
+  const c=loadConfig({MUSIC_WY_URL:u,MUSIC_KG_URL:u,MUSIC_KG_LITE_URL:u});
   const server=createApp(c,buildServices(c,db),db).listen(0,'127.0.0.1');await once(server,'listening');
   const base='http://127.0.0.1:'+server.address().port+'/upstream-docs/';
   try {
-    for(const e of ['wy','kg']){
+    for(const e of ['wy','kg','kg-lite']){
       const url=base+e+'/';
       const r=await fetch(url,{headers:{Cookie:'secret=1',Authorization:'Bearer secret'}});
       assert.equal(r.status,200);assert.equal(r.headers.get('set-cookie'),null);
