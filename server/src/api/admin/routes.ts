@@ -1,86 +1,205 @@
-import express from 'express';
-import type Database from 'better-sqlite3';
-import { z } from 'zod';
-import { ApiError, respond } from '../types';
-import type { CredentialStore } from '../../modules/platform-credentials/store';
-import { isPlatform } from '../../modules/lib/platform-registry';
-import { callPlatform } from '../../modules/lib/gateway';
+import { Router, raw } from 'express';
+import { parseInput } from '../validation';
+import { ok } from '../types';
+import { SystemConfigService, systemConfigInputSchema, whitelistInputSchema } from '../../services/system-config.service';
+import { ConfigService, configInputSchema } from '../../services/config.service';
+import {
+  iconMimeTypes, maxIconBytes, SiteSettingsService, siteSettingsInputSchema, siteTargetSchema,
+  type IconMimeType,
+} from '../../services/site-settings.service';
+import { ApiError } from '../api-error';
+import { ApiCode } from '../codes';
+import { RequestLogService, requestLogCleanupSchema, requestLogQuerySchema } from '../../services/request-log.service';
+import { FileService, fileIdSchema, fileListQuerySchema, fileMimeTypes, maxFileBytes, selectIconFileSchema,
+  type FileMimeType } from '../../services/file.service';
+import { MenuService, menuInputSchema } from '../../services/menu.service';
+import { DashboardService } from '../../services/dashboard.service';
+import { VisitService, visitQuerySchema } from '../../services/visit.service';
+import { OperationLogService, operationLogQuerySchema } from '../../services/operation-log.service';
+import { DatabaseBackupService } from '../../services/database-backup.service';
+import { SystemStatusService } from '../../services/system-status.service';
+import { requestRateLimit } from '../../middleware/rate-limit.middleware';
+import { UploadSettingsService, uploadSettingsSchema } from '../../services/upload-settings.service';
+import { ApiDocsService, apiDocDetailQuerySchema, apiDocsCatalogQuerySchema } from '../../services/api-docs.service';
 
-const filters = z.object({
-  from: z.coerce.number().int().nonnegative().optional(),
-  to: z.coerce.number().int().nonnegative().optional(),
-  module: z.enum(['kg', 'lib']).optional(),
-  platform: z.string().max(32).optional(),
-  mode: z.enum(['direct', 'proxy']).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-  offset: z.coerce.number().int().nonnegative().default(0),
-});
+export function createAdminRoutes(systemConfig: SystemConfigService, configs: ConfigService, siteSettings: SiteSettingsService, requestLogs: RequestLogService, files: FileService, menus: MenuService, dashboard: DashboardService, visits: VisitService, operationLogs: OperationLogService, backups: DatabaseBackupService, status: SystemStatusService, uploadSettings: UploadSettingsService, apiDocs: ApiDocsService): Router {
+  const routes = Router();
 
-export function adminRouter(db: Database.Database, credentials: CredentialStore, timeout: number) {
-  const router = express.Router();
-  router.get('/credentials', (_req, res) => respond(res, 200, 'success', 'OK', credentials.list()));
-  router.put('/credentials/:platform', (req, res) => {
-    const { platform, adapter } = credentialTarget(req.params.platform, req.query.adapter);
-    const parsed = z.object({ cookie: z.string().min(1).max(16384) }).safeParse(req.body);
-    if (!parsed.success) throw new ApiError(400, 'input', 'Invalid Cookie');
-    credentials.save(platform, adapter, parsed.data.cookie);
-    respond(res, 200, 'success', 'OK', null);
+  routes.get('/system-config', (_req, res) => {
+    res.json(ok(systemConfig.get()));
   });
-  router.delete('/credentials/:platform', (req, res) => {
-    const { platform, adapter } = credentialTarget(req.params.platform, req.query.adapter);
-    credentials.disable(platform, adapter);
-    respond(res, 200, 'success', 'OK', null);
+
+  routes.put('/system-config', (req, res) => {
+    const input = parseInput(systemConfigInputSchema, req.body);
+    res.json(ok(systemConfig.update(input), '系统配置已保存'));
   });
-  router.post('/credentials/:platform/test', async (req, res) => {
-    const { platform, adapter } = credentialTarget(req.params.platform, req.query.adapter);
-    const cookie = credentials.read(platform, adapter || 'lib');
-    const result = await callPlatform(platform, '/song/search', { keyword: 'music' }, cookie, timeout);
-    respond(res, result.status, result.outcome, result.outcome === 'success' ? 'Upstream reachable' : 'Upstream rejected the request', null);
+
+  routes.get('/system-config/whitelist', (_req, res) => {
+    res.json(ok(systemConfig.getWhitelist()));
   });
-  router.get(['/home', '/errors', '/request-logs'], (req, res) => {
-    const parsed = filters.safeParse(req.query);
-    if (!parsed.success) throw new ApiError(400, 'input', 'Invalid filter');
-    const { from = Date.now() - 86400000, to = Date.now(), module, platform, mode, limit, offset } = parsed.data;
-    if (from > to) throw new ApiError(400, 'input', 'Invalid time range');
-    const clauses = ['created_at BETWEEN ? AND ?'];
-    const bindings: (string | number)[] = [from, to];
-    for (const [key, value] of Object.entries({ module, platform, mode })) {
-      if (value === undefined) continue;
-      clauses.push(key + ' = ?');
-      bindings.push(value);
+
+  routes.post('/system-config/whitelist', (req, res) => {
+    const input = parseInput(whitelistInputSchema, req.body);
+    res.status(201).json(ok(systemConfig.createRule(input), '白名单规则已创建'));
+  });
+
+  routes.put('/system-config/whitelist/:id', (req, res) => {
+    const input = parseInput(whitelistInputSchema, req.body);
+    res.json(ok(systemConfig.updateRule(String(req.params.id), input), '白名单规则已更新'));
+  });
+
+  routes.delete('/system-config/whitelist/:id', (req, res) => {
+    systemConfig.deleteRule(String(req.params.id));
+    res.json(ok(null, '白名单规则已删除'));
+  });
+
+  routes.get('/configs', (_req, res) => {
+    res.json(ok(configs.list()));
+  });
+
+  routes.post('/configs', (req, res) => {
+    const input = parseInput(configInputSchema, req.body);
+    const item = configs.create(input);
+    res.locals.operationTargetId = item.key;
+    res.status(201).json(ok(item, '配置已创建'));
+  });
+
+  routes.put('/configs/:key', (req, res) => {
+    const input = parseInput(configInputSchema, req.body);
+    res.json(ok(configs.update(String(req.params.key), input), '配置已更新'));
+  });
+
+  routes.delete('/configs/:key', (req, res) => {
+    configs.delete(String(req.params.key));
+    res.json(ok(null, '配置已删除'));
+  });
+
+  routes.get('/menus', (_req, res) => {
+    res.json(ok(menus.list()));
+  });
+
+  routes.put('/menus', (req, res) => {
+    const input = parseInput(menuInputSchema, req.body);
+    res.json(ok(menus.replace(input), '菜单已保存'));
+  });
+
+  routes.get('/site-settings', (_req, res) => {
+    res.json(ok(siteSettings.get()));
+  });
+
+  routes.put('/site-settings', (req, res) => {
+    const input = parseInput(siteSettingsInputSchema, req.body);
+    res.json(ok(siteSettings.update(input), '站点配置已保存'));
+  });
+
+  routes.put('/site-settings/:target/icon', requestRateLimit(20, 60_000), raw({ type: [...iconMimeTypes], limit: maxIconBytes }), async (req, res) => {
+    const target = parseInput(siteTargetSchema, req.params.target);
+    const mime = req.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+    if (!iconMimeTypes.includes(mime as IconMimeType) || !Buffer.isBuffer(req.body)) {
+      throw new ApiError(415, ApiCode.ValidationError, '请上传 PNG、JPEG、WebP 或 ICO 图标', { fieldErrors: { icon: ['文件类型无效'] } });
     }
-    const where = clauses.join(' AND ');
-    if (req.path === '/request-logs') {
-      const list = db.prepare('SELECT * FROM request_logs WHERE ' + where + ' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?')
-        .all(...bindings, limit, offset);
-      const { total } = db.prepare('SELECT COUNT(*) AS total FROM request_logs WHERE ' + where).get(...bindings) as { total: number };
-      return respond(res, 200, 'success', 'OK', { list, total, limit, offset });
-    }
-    const failed = "outcome IN ('upstream','timeout','credentials','server')";
-    if (req.path === '/errors') {
-      const list = db.prepare('SELECT module, platform, route, outcome, COUNT(*) AS total FROM request_logs WHERE ' + where +
-        ' AND ' + failed + ' GROUP BY module, platform, route, outcome ORDER BY total DESC LIMIT ? OFFSET ?')
-        .all(...bindings, limit, offset);
-      return respond(res, 200, 'success', 'OK', list);
-    }
-    const stats = db.prepare("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE outcome='success') AS succeeded, COUNT(*) FILTER (WHERE " +
-      failed + ") AS failed, COUNT(*) FILTER (WHERE outcome='input') AS inputErrors, COUNT(*) FILTER (WHERE outcome='cancelled') AS cancelled FROM request_logs WHERE " + where)
-      .get(...bindings) as { total: number; succeeded: number; failed: number };
-    const sample = stats.total ? db.prepare('SELECT duration_ms FROM request_logs WHERE ' + where + ' ORDER BY duration_ms LIMIT 1 OFFSET ?')
-      .get(...bindings, Math.ceil(stats.total * 0.95) - 1) as { duration_ms: number } | undefined : undefined;
-    const totalClassified = stats.failed + stats.succeeded;
-    const trend = db.prepare("SELECT CAST(created_at / 3600000 AS INTEGER)*3600000 AS hour, COUNT(*) AS total, COUNT(*) FILTER (WHERE " +
-      failed + ') AS failed FROM request_logs WHERE ' + where + ' GROUP BY hour ORDER BY hour').all(...bindings);
-    return respond(res, 200, 'success', 'OK', {
-      ...stats, p95Ms: sample?.duration_ms ?? null, errorRate: totalClassified ? stats.failed / totalClassified : 0, trend,
+    res.json(ok(await siteSettings.uploadIcon(target, mime as IconMimeType, req.body), '图标已上传'));
+  });
+
+  routes.put('/site-settings/:target/icon-file', (req, res) => {
+    const target = parseInput(siteTargetSchema, req.params.target);
+    const { fileId } = parseInput(selectIconFileSchema, req.body);
+    res.json(ok(siteSettings.selectIconFile(target, fileId), '图标已设置'));
+  });
+
+  routes.delete('/site-settings/:target/icon', async (req, res) => {
+    const target = parseInput(siteTargetSchema, req.params.target);
+    res.json(ok(await siteSettings.deleteIcon(target), '图标已删除'));
+  });
+
+  routes.get('/request-logs', (req, res) => {
+    const query = parseInput(requestLogQuerySchema, req.query);
+    res.json(ok(requestLogs.list(query)));
+  });
+
+  routes.get('/operation-logs', (req, res) => {
+    res.json(ok(operationLogs.list(parseInput(operationLogQuerySchema, req.query))));
+  });
+
+  routes.get('/system-status', async (_req, res) => {
+    res.json(ok(await status.get()));
+  });
+
+  routes.post('/backups/database', async (_req, res, next) => {
+    const backup = await backups.create();
+    res.download(backup.filePath, backup.fileName, { headers: { 'Cache-Control': 'no-store' } }, (error) => {
+      void backups.remove(backup.filePath).catch((cleanupError) => console.error('备份临时文件清理失败', cleanupError));
+      if (error && !res.headersSent) next(error);
     });
   });
-  return router;
-}
 
-function credentialTarget(platform: unknown, requestedAdapter: unknown) {
-  if (!isPlatform(platform) || (requestedAdapter !== undefined && requestedAdapter !== 'lib' && !(platform === 'kg' && requestedAdapter === 'kg'))) {
-    throw new ApiError(400, 'input', 'Unknown platform or adapter');
-  }
-  return { platform, adapter: typeof requestedAdapter === 'string' ? requestedAdapter : '' };
+  routes.delete('/request-logs', (req, res) => {
+    const input = parseInput(requestLogCleanupSchema, req.body);
+    res.json(ok(requestLogs.cleanup(input), '请求日志已清理'));
+  });
+
+  routes.get('/home', (_req, res) => {
+    res.json(ok(dashboard.get()));
+  });
+
+  routes.get('/visits', (req, res) => {
+    res.json(ok(visits.list(parseInput(visitQuerySchema, req.query))));
+  });
+
+  routes.get('/files', (req, res) => {
+    res.json(ok(files.list(parseInput(fileListQuerySchema, req.query))));
+  });
+
+  routes.get('/upload-settings', (_req, res) => {
+    res.json(ok(uploadSettings.get()));
+  });
+
+  routes.put('/upload-settings', (req, res) => {
+    res.json(ok(uploadSettings.update(parseInput(uploadSettingsSchema, req.body)), '上传设置已保存'));
+  });
+
+  routes.post('/files', requestRateLimit(20, 60_000), raw({ type: () => true, limit: maxFileBytes }), async (req, res) => {
+    const mime = req.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+    if (!fileMimeTypes.includes(mime as FileMimeType) || !Buffer.isBuffer(req.body)) {
+      throw new ApiError(415, ApiCode.ValidationError, '不支持的文件类型', { fieldErrors: { file: ['只支持 PNG、JPEG、WebP、ICO、GIF、PDF'] } });
+    }
+    const encodedName = req.get('x-file-name');
+    let name: string;
+    try { name = encodedName ? decodeURIComponent(encodedName) : ''; }
+    catch { throw new ApiError(400, ApiCode.ValidationError, '文件名编码无效', { fieldErrors: { name: ['文件名编码无效'] } }); }
+    const item = await files.upload(name, mime as FileMimeType, req.body);
+    res.locals.operationTargetId = item.id;
+    res.status(201).json(ok(item, '文件已上传'));
+  });
+
+  routes.delete('/files/:id', (req, res) => {
+    files.archive(parseInput(fileIdSchema, req.params.id));
+    res.json(ok(null, '文件已归档'));
+  });
+
+  routes.put('/files/:id/restore', (req, res) => {
+    files.restore(parseInput(fileIdSchema, req.params.id));
+    res.json(ok(null, '文件已恢复'));
+  });
+
+  routes.delete('/files/:id/permanent', async (req, res) => {
+    await files.deletePermanently(parseInput(fileIdSchema, req.params.id));
+    res.json(ok(null, '文件已永久删除'));
+  });
+
+  routes.get('/api-docs', (req, res) => {
+    const { search } = parseInput(apiDocsCatalogQuerySchema, req.query);
+    res.json(ok(apiDocs.getCatalog(search)));
+  });
+
+  routes.get('/api-docs/detail', (req, res) => {
+    const { docPath } = parseInput(apiDocDetailQuerySchema, req.query);
+    res.json(ok(apiDocs.getDetail(docPath)));
+  });
+
+  routes.get('/api-docs/export', (_req, res) => {
+    res.json(ok(apiDocs.exportMarkdown()));
+  });
+
+  return routes;
 }

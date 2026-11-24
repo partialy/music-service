@@ -1,14 +1,15 @@
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { createApp } = require('../dist/app');
-const { loadConfig } = require('../dist/config');
+const { loadConfig } = require('../dist/config/env');
+const { buildServices } = require('../dist/index');
 const { openDatabase } = require('../dist/db/database');
 const { kgRoutes } = require('../dist/modules/kg/route-manifest');
 
 async function smoke() {
   const db = openDatabase(':memory:');
   const config = loadConfig({ COOKIE_ENCRYPTION_KEY: 'ab'.repeat(32) });
-  const server = createApp(config, db).listen(0, '127.0.0.1');
+  const server = createApp(config, buildServices(config, db), db).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const nativeFetch = global.fetch;
   const base = 'http://127.0.0.1:' + server.address().port + '/api/v1';
@@ -46,11 +47,11 @@ async function smoke() {
     assert.equal(managed.body.code, 0);
     assert.equal(requests.at(-1).cookie, 'managed=smoke-only');
     assert.equal((await request('/proxy/kg/login')).status, 404);
-    const totals = (await request('/admin/home')).body.data;
+    const totals = (await request('/admin/music/overview')).body.data;
     assert.equal(totals.succeeded, 3);
     assert.equal(totals.failed, 2);
     assert.equal(totals.errorRate, 0.4);
-    assert.equal((await request('/admin/request-logs')).body.data.total, 6);
+    assert.equal((await request('/admin/music/requests')).body.data.total, 6);
     const credentials = (await request('/admin/credentials')).body.data;
     assert.equal(Object.hasOwn(credentials[0], 'sealed'), false);
     await request('/admin/credentials/wy', { method: 'DELETE' });
