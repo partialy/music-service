@@ -84,7 +84,7 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
   });
   const publicCors = cors({ origin: '*' });
   app.use((req, res, next) => {
-    const publicPath = /^\/api\/v1\/(?:lib|kg)(?:\/|$)/.test(req.path) || req.path === '/api/v1/visits' ||
+    const publicPath = /^\/api\/v1\/lib(?:\/|$)/.test(req.path) || req.path === '/api/v1/visits' ||
       req.path.startsWith('/api/v1/uploads/') ||
       req.path === '/api/v1/site-settings' || req.path === '/api/v1/dictionaries' ||
       /^\/api\/v1\/files\/[^/]+\/content$/.test(req.path) ||
@@ -97,12 +97,9 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
   app.use('/api/v1/visits', requestRateLimit(60, 60_000));
   app.use('/api/v1/admin', operationAuditMiddleware(services.operationLogs));
   const credentials = new CredentialStore(db, config.cookieKey);
-  const managed = credentials.read.bind(credentials);
-  app.use('/api/v1/kg', express.urlencoded({ extended: false, limit: '1mb' }), musicRouter('kg', config.upstreamTimeoutMs));
-  app.use('/api/v1/lib', musicRouter('lib', config.upstreamTimeoutMs));
-  app.use('/api/v1/proxy/kg', musicRouter('kg', config.upstreamTimeoutMs, managed));
-  app.use('/api/v1/proxy/lib', musicRouter('lib', config.upstreamTimeoutMs, managed));
-  app.use('/api/v1/admin', createMusicAdminRoutes(db, credentials, config.upstreamTimeoutMs));
+  app.use('/api/v1/lib', musicRouter());
+  app.use('/api/v1/proxy/lib', musicRouter());
+  app.use('/api/v1/admin', createMusicAdminRoutes(db, credentials));
   app.use('/api/v1/admin', createAdminRoutes(
     services.systemConfig, services.configs,
     services.siteSettings, services.requestLogs, services.files, services.menus, services.dashboard, services.visits,

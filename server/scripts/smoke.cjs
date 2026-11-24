@@ -4,7 +4,6 @@ const { createApp } = require('../dist/app');
 const { loadConfig } = require('../dist/config/env');
 const { buildServices } = require('../dist/index');
 const { openDatabase } = require('../dist/db/database');
-const { kgRoutes } = require('../dist/modules/kg/route-manifest');
 
 async function smoke() {
   const db = openDatabase(':memory:');
@@ -30,10 +29,6 @@ async function smoke() {
       method: 'PUT', headers: { ...localhost, Origin: 'https://unrelated.example' }, body: '{}',
     });
     assert.equal(rejectedOrigin.status, 403);
-    assert.equal(Object.keys(kgRoutes).length, 240);
-    for (const name of Object.values(kgRoutes)) {
-      assert.equal(typeof require('../dist/modules/kg/legacy/module/' + name), 'function', name);
-    }
     assert.deepEqual((await request('/health')).body, { code: 0, msg: 'OK', data: { status: 'ok' }, success: true });
     for (const path of ['/lib/platform/list', '/lib/song/search?platform=soda&keyword=music',
       '/proxy/lib/song/search?platform=wy&keyword=music']) {
@@ -49,10 +44,11 @@ async function smoke() {
     const credentials = (await request('/admin/credentials')).body.data;
     assert.equal(Object.hasOwn(credentials[0], 'sealed'), false);
     assert.equal((await request('/admin/credentials/wy/test', { method: 'POST' })).status, 503);
+    assert.equal((await request('/kg/search')).status, 404);
     assert.equal((await request('/proxy/kg/login')).status, 404);
     assert.equal((await request('/admin/credentials/wy', { method: 'DELETE' })).status, 200);
     assert.ok((await request('/admin/music/overview')).body.success);
-    console.log('Smoke passed: health, 240 KG module imports, pending Go bridge and credential lifecycle');
+    console.log('Smoke passed: health, pending Go bridge and credential lifecycle');
   } finally {
     global.fetch = nativeFetch;
     await new Promise((resolve) => server.close(resolve));

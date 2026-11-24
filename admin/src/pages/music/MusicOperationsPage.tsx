@@ -15,7 +15,13 @@ const tabs = [{ key: 'summary', label: '运行概览' }, { key: 'requests', labe
 const date = (value: number) => new Date(value).toLocaleString('zh-CN', { hour12: false });
 const common = [{ title: '模块', dataIndex: 'module' }, { title: '平台', dataIndex: 'platform' },
   { title: '路由', dataIndex: 'route' }, { title: '结果', dataIndex: 'outcome' }];
-const platformOptions = [{ label: '网易云', value: 'wy' }, { label: '酷狗', value: 'kg' }, { label: '酷我', value: 'kw' }];
+const platformOptions = [
+  { label: '网易云', value: 'wy' }, { label: '酷狗', value: 'kg' }, { label: '酷我', value: 'kw' },
+  { label: 'QQ 音乐', value: 'qq' }, { label: '咪咕', value: 'migu' }, { label: '千千', value: 'qianqian' },
+  { label: '汽水', value: 'soda' }, { label: '5sing', value: 'fivesing' }, { label: 'Jamendo', value: 'jamendo' },
+  { label: 'JOOX', value: 'joox' }, { label: 'Bilibili', value: 'bilibili' },
+  { label: 'Apple Music', value: 'apple' }, { label: 'Spotify', value: 'spotify' },
+];
 
 export function MusicOperationsPage() {
   const [tab, setTab] = useState('summary');
@@ -33,7 +39,7 @@ export function MusicOperationsPage() {
   const [loading, setLoading] = useState(true);
   const { message: toast } = App.useApp();
   const [form] = Form.useForm<{ platform: string; adapter?: string; cookie: string }>();
-  const selected = Form.useWatch('platform', form);
+
   const refresh = () => setReload((n) => n + 1);
   useEffect(() => {
     let active = true;
@@ -74,10 +80,11 @@ export function MusicOperationsPage() {
   return <main className="dashboard-page">
     <header className="dashboard-header">
       <h1>{leaf}</h1>
-      <Space><Link to="/api-docs?doc=client%2Fmusic-kg%2Fsearch.md">接口文档与试调</Link><Button onClick={refresh} loading={loading}>刷新</Button></Space>
+      <Space><Link to="/api-docs">接口文档</Link><Button onClick={refresh} loading={loading}>刷新</Button></Space>
     </header>
     <Tabs activeKey={tab} items={tabs} onChange={(key) => { setTab(key); setPage(1); }} />
       {error && <Alert showIcon type="error" message={error} />}
+      {tab === 'cookies' && <Alert showIcon type="info" message="Go 音乐引擎尚未接入，暂不可检测 Cookie。" style={{ marginBottom: 16 }} />}
       {tab !== 'cookies' && <Space wrap style={{ marginBottom: 16 }}>
         <Select value={hours} onChange={(v) => { setHours(v); setPage(1); }} options={[{ value: 1, label: '最近 1 小时' }, { value: 24, label: '最近 24 小时' }, { value: 168, label: '最近 7 天' }]} />
         <Select allowClear value={source} placeholder="全部模块" onChange={(v) => { setSource(v); setPage(1); }} options={['lib', 'kg'].map((value) => ({ value, label: value }))} />
@@ -107,7 +114,7 @@ export function MusicOperationsPage() {
             }
           }}>
             <Form.Item name="platform" label="平台" rules={[{ required: true }]}><Select options={platformOptions} onChange={() => form.resetFields(['adapter'])} /></Form.Item>
-            <Form.Item name="adapter" label="适配器"><Select allowClear placeholder="平台默认" options={['lib', ...(selected === 'kg' ? ['kg'] : [])].map((value) => ({ value, label: value }))} /></Form.Item>
+            <Form.Item name="adapter" label="适配器"><Select allowClear placeholder="平台默认" options={['lib'].map((value) => ({ value, label: value }))} /></Form.Item>
             <Form.Item name="cookie" label="Cookie" rules={[{ required: true }]}><Input.Password autoComplete="off" /></Form.Item>
             <Button type="primary" htmlType="submit">保存 Cookie</Button>
           </Form>
@@ -117,7 +124,7 @@ export function MusicOperationsPage() {
             { title: '状态', dataIndex: 'enabled', render: (enabled: number) => <Tag color={enabled ? 'green' : 'default'}>{enabled ? '启用' : '停用'}</Tag> },
             { title: '更新时间', dataIndex: 'updated_at', render: date },
             { title: '操作', render: (_, r: CookieRow) => <Space>
-              <Button size="small" disabled={!r.enabled || r.platform !== 'kg' || r.adapter === 'lib'} onClick={() => void mutate('/credentials/' + r.platform + '/test' + suffix(r.adapter), { method: 'POST' })}>检测</Button>
+              <Button size="small" disabled onClick={() => void mutate('/credentials/' + r.platform + '/test' + suffix(r.adapter), { method: 'POST' })}>检测</Button>
               <Button size="small" disabled={!r.enabled} onClick={() => void mutate('/credentials/' + r.platform + suffix(r.adapter), { method: 'DELETE' })}>停用</Button>
             </Space> }]} />
       </Space>}

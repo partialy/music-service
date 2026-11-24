@@ -14,7 +14,6 @@ COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/server/node_modules ./server/node_modules
 COPY --from=build /app/server/migrations ./server/migrations
 COPY --from=build /app/server/api-docs ./server/api-docs
-COPY --from=build /app/server/src/modules/kg/LICENSE.upstream ./server/LICENSE.KuGouMusicApi
 COPY --from=build /app/admin/dist ./admin/dist
 RUN mkdir -p /app/data && ln -s /app/data /app/server/data && chown node:node /app/data
 USER node

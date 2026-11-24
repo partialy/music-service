@@ -14,13 +14,13 @@ export function requestLogger(db: Database.Database): RequestHandler {
     const prefix = req.path.split('/').filter(Boolean);
     const managed = prefix[0] === 'proxy';
     const module = prefix[managed ? 1 : 0] ?? 'unknown';
-    if (!['kg', 'lib'].includes(module)) return next();
+    if (module !== 'lib') return next();
     res.set('X-Request-Id', id);
     function save(cancelled: boolean) {
       res.off('finish', finished);
       res.off('close', closed);
       const outcome: Outcome = cancelled ? 'cancelled' : res.locals.outcome ?? 'server';
-      const platform = res.locals.platform ?? (module === 'kg' ? 'kg' : null);
+      const platform = res.locals.platform ?? null;
       try {
         insert.run(id, created, res.locals.routeName ?? '(unmatched)', req.method, module,
           platform, managed ? 'proxy' : 'direct', cancelled ? 499 : res.statusCode,

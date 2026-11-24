@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { ApiError, respond } from '../types';
 import type { CredentialStore } from '../../modules/platform-credentials/store';
 import { isPlatform } from '../../modules/music/platforms';
-import { callKg } from '../../modules/kg/gateway';
 
 const filters = z.object({
   from: z.coerce.number().int().nonnegative().optional(),
@@ -16,13 +15,14 @@ const filters = z.object({
   offset: z.coerce.number().int().nonnegative().default(0),
 });
 
-export function createMusicAdminRoutes(db: Database.Database, credentials: CredentialStore, timeout: number) {
+export function createMusicAdminRoutes(db: Database.Database, credentials: CredentialStore) {
   const router = express.Router();
   router.get('/credentials', (_req, res) => respond(res, 200, 'success', 'OK', credentials.list()));
   router.put('/credentials/:platform', (req, res) => {
     const { platform, adapter } = credentialTarget(req.params.platform, req.query.adapter);
     const parsed = z.object({ cookie: z.string().min(1).max(16384) }).safeParse(req.body);
     if (!parsed.success) throw new ApiError(400, 'input', 'Invalid Cookie');
+    if (adapter === 'kg') throw new ApiError(400, 'input', 'Legacy adapter is retired');
     credentials.save(platform, adapter, parsed.data.cookie);
     respond(res, 200, 'success', 'OK', null);
   });
@@ -31,12 +31,9 @@ export function createMusicAdminRoutes(db: Database.Database, credentials: Crede
     credentials.disable(platform, adapter);
     respond(res, 200, 'success', 'OK', null);
   });
-  router.post('/credentials/:platform/test', async (req, res) => {
-    const { platform, adapter } = credentialTarget(req.params.platform, req.query.adapter);
-    if (platform !== 'kg' || adapter === 'lib') throw new ApiError(503, 'server', 'Music engine is not connected');
-    const cookie = credentials.read(platform, adapter);
-    const result = await callKg('/search', { keywords: 'music', type: 'song' }, cookie, timeout);
-    respond(res, result.status, result.outcome, result.outcome === 'success' ? 'Upstream reachable' : 'Upstream rejected the request', null);
+  router.post('/credentials/:platform/test', (req, _res) => {
+    credentialTarget(req.params.platform, req.query.adapter);
+    throw new ApiError(503, 'server', 'Music engine is not connected');
   });
   router.get(['/music/overview', '/music/errors', '/music/requests'], (req, res) => {
     const parsed = filters.safeParse(req.query);

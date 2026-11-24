@@ -11,8 +11,8 @@ interface TestResponse {
 }
 
 export function canTryMusic(doc: ApiDocDetail): boolean {
-  return doc.method === 'GET' && /^client\/music-(lib|kg|proxy)\//.test(doc.docPath) &&
-    /^\/api\/v1\/(?:proxy\/)?(?:lib|kg)\/[a-z0-9]+(?:\/[a-z0-9]+)*$/.test(doc.path);
+  return doc.method === 'GET' && /^client\/music-(lib|proxy)\//.test(doc.docPath) &&
+    /^\/api\/v1\/(?:proxy\/)?lib\/[a-z0-9]+(?:\/[a-z0-9]+)*$/.test(doc.path);
 }
 
 export function MusicApiTester({ doc }: { doc: ApiDocDetail }) {
