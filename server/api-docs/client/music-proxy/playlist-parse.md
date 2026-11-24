@@ -4,7 +4,7 @@
 
 platform 可选 wy/kg/kw/qq/migu/qianqian/soda/fivesing/jamendo/joox/bilibili/apple/spotify，也接受 netease/kugou/kuwo。先用 platform/list 确认能力。 link 必填，仅平台允许的 HTTP(S) 链接。
 
-仅读取后台托管凭据，忽略请求方 Cookie/X-Music-Credential；无配置返回 503。
+调用者 X-Music-Credential 或 Cookie 优先，否则读取对应 lib-音源的独立托管凭据；无配置返回 503。proxy 不返回 Set-Cookie。
 
 ### 请求示例
 

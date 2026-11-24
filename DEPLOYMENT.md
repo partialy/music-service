@@ -301,10 +301,14 @@ docker compose -p music-service ps
 
 ## 12. JS 通用代理更新
 
-KG、WY、KG Lite 普通业务请求按原版路径转发，托管模式优先使用调用者 Cookie；服务器托管账号仅用于已确认的只读操作。原生 JSON 包 data，非 JSON 原样透传，多条 Set-Cookie 在调用者模式下保留并映射路径。参见 server/api-docs/client/music-js/README.md。
+KG、WY、KG Lite 普通业务请求按原版路径转发，托管模式优先使用调用者 Cookie；服务器托管账号仅用于已确认的只读操作。原生 JSON 包 data，非 JSON 原样透传，多条 Set-Cookie 在直连模式下保留并映射路径，proxy 不返回。参见 server/api-docs/client/music-js/README.md。
 
 从旧版更新（沿用 .env 和同一 Compose 项目名）时，需要重建主服务及 WY（WY 启动脚本也有安全边界改动）：
 
     docker compose -p music-service up -d --build music-service music-wy
 
 KG、KG Lite 镜像本体不需修改。
+
+Cookie 配置及 Go 响应 Cookie 更新需要重建主服务与 Go 服务（沿用 .env）：
+
+    docker compose -p music-service up -d --build music-service music-go

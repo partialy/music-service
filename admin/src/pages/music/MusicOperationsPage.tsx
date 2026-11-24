@@ -24,6 +24,20 @@ const platformOptions = [
   { label: 'Apple Music', value: 'apple' }, { label: 'Spotify', value: 'spotify' },
 ];
 
+const cookieTargets = [
+  { label: 'KG · 酷狗 JS', value: 'kg' },
+  { label: 'WY · 网易云 JS', value: 'wy' },
+  { label: 'KG Lite · 酷狗概念版', value: 'kg-lite' },
+  ...platformOptions.map(p => ({ label: 'lib-' + p.value + ' · Go ' + p.label, value: 'lib-' + p.value })),
+];
+function cookieTarget(target: string) {
+  if (target.startsWith('lib-')) return { platform: target.slice(4), adapter: 'lib' };
+  return { platform: target === 'kg-lite' ? 'kg' : target, adapter: target };
+}
+function cookieKey(row: CookieRow) {
+  return row.adapter === 'lib' || !row.adapter ? 'lib-' + row.platform : row.adapter;
+}
+
 export function MusicOperationsPage() {
   const [tab, setTab] = useState('summary');
   const [platform, setPlatform] = useState<string>();
@@ -44,9 +58,8 @@ export function MusicOperationsPage() {
   const [engineAvailable, setEngineAvailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const { message: toast } = App.useApp();
-  const [form] = Form.useForm<{ platform: string; adapter?: string; cookie: string }>();
+  const [form] = Form.useForm<{ target: string; cookie: string }>();
 
-  const selectedPlatform = Form.useWatch('platform', form);
   const refresh = () => setReload((n) => n + 1);
   useEffect(() => {
     let active = true;
@@ -119,19 +132,21 @@ export function MusicOperationsPage() {
         dataSource={errors} pagination={false} columns={[...common, { title: '次数', dataIndex: 'total' }]} />}
       {tab === 'cookies' && <Space direction="vertical" size={20} style={{ width: '100%' }}>
         <Card title="配置 Cookie" extra={<Button disabled={!engineAvailable} onClick={() => setLoginOpen(true)}>扫码登录</Button>}>
-          <Form form={form} layout="vertical" onFinish={async ({ platform, adapter, cookie }) => {
+          <Form form={form} layout="vertical" onFinish={async ({ target, cookie }) => {
+            const { platform, adapter } = cookieTarget(target);
             if (await mutate('/credentials/' + platform + suffix(adapter), { method: 'PUT', body: { cookie } })) {
               form.resetFields(['cookie']);
             }
           }}>
-            <Form.Item name="platform" label="平台" rules={[{ required: true }]}><Select options={platformOptions} onChange={() => form.resetFields(['adapter'])} /></Form.Item>
-            <Form.Item name="adapter" label="适配器"><Select allowClear placeholder="平台默认" options={(selectedPlatform === 'kg' ? ['lib','kg','kg-lite'] : selectedPlatform === 'wy' ? ['lib','wy'] : ['lib']).map((value) => ({ value, label: value }))} /></Form.Item>
+            <Form.Item name="target" label="引擎 / 音源" rules={[{ required: true }]}>
+              <Select showSearch optionFilterProp="label" placeholder="选择独立 Cookie 配置" options={cookieTargets} />
+            </Form.Item>
             <Form.Item name="cookie" label="Cookie" rules={[{ required: true }]}><Input.Password autoComplete="off" /></Form.Item>
             <Button type="primary" htmlType="submit">保存 Cookie</Button>
           </Form>
         </Card>
         <Table rowKey={(row) => row.platform + ':' + row.adapter} dataSource={cookies} loading={loading} scroll={{ x: 520 }}
-          columns={[{ title: '平台', dataIndex: 'platform' }, { title: '适配器', dataIndex: 'adapter', render: (v: string) => v || '默认' },
+          columns={[{ title: '引擎 / 音源', render: (_, row: CookieRow) => <Tag>{cookieKey(row)}{!row.adapter ? '（旧配置）' : ''}</Tag> },
             { title: '状态', dataIndex: 'enabled', render: (enabled: number) => <Tag color={enabled ? 'green' : 'default'}>{enabled ? '启用' : '停用'}</Tag> },
             { title: '更新时间', dataIndex: 'updated_at', render: date },
             { title: '操作', render: (_, r: CookieRow) => <Space>

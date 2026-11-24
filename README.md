@@ -58,3 +58,7 @@ Admin 侧栏原版接口文档（/upstream-api-docs），可切换 WY/KG/KG Lite
 使用与 music-kg 完全相同的 Dockerfile 及原版归档，独立进程启动：HOST=0.0.0.0、PORT=3204、platform=lite。普通版仍为 platform=""，两者不共用托管 Cookie；模块日志分别为 kg、kg-lite，平台均为 kg。概念版复用 KG 通用代理，实际业务能力取决于概念版上游。
 
 已有部署更新代码后执行 docker compose -p music-service up -d --build music-service music-kg-lite 即可，无需修改已有 .env 或重建其他引擎。MUSIC_KG_LITE_TIMEOUT_MS 可选，默认 30000；本地开发使用 MUSIC_KG_LITE_URL=http://127.0.0.1:3204，并在独立终端设置 platform=lite、PORT=3204 启动 music-kg/bootstrap.cjs。
+
+## 独立 Cookie 配置
+
+Admin 平台 Cookie 按引擎 / 音源选择 kg、wy、kg-lite、lib-kg、lib-wy、lib-qq 等全部 16 项。数据库沿用平台 + 适配器加密存储，无需迁移。Proxy 调用者 Cookie 优先；无调用者 Cookie 时按路径（lib 再按 platform）读取对应的托管配置，保留共享账号授权边界。所有 proxy 均不透传 Set-Cookie，直连保留多条 Cookie 并映射作用域。Go /invoke 协议不变，SDK 默认 Transport 使用独立调用进程收集同平台响应 Cookie；Spotify 自建 Transport 目前不支持完整采集。更新时重建 music-service 和 music-go。
