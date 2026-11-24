@@ -1,0 +1,6 @@
+.git
+*.exe
+music-engine
+music-go
+.env
+.env.*

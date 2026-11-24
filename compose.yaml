@@ -1,0 +1,48 @@
+services:
+  music-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${MUSIC_SERVICE_BIND:-127.0.0.1}:3200:3200"
+    environment:
+      MUSIC_GO_URL: http://music-go:3201
+      MUSIC_GO_TOKEN: ${MUSIC_GO_TOKEN:?configure MUSIC_GO_TOKEN}
+      MUSIC_GO_TIMEOUT_MS: ${MUSIC_GO_TIMEOUT_MS:-30000}
+      MUSIC_GO_MAX_RESPONSE_BYTES: ${MUSIC_GO_MAX_RESPONSE_BYTES:-33554432}
+      COOKIE_ENCRYPTION_KEY: ${COOKIE_ENCRYPTION_KEY:?configure COOKIE_ENCRYPTION_KEY}
+      MUSIC_ADMIN_TOKEN: ${MUSIC_ADMIN_TOKEN:?configure MUSIC_ADMIN_TOKEN}
+    volumes:
+      - music-data:/app/data
+    networks:
+      - music-network
+  music-go:
+    build:
+      context: ./music-engine
+    restart: unless-stopped
+    environment:
+      MUSIC_GO_HOST: 0.0.0.0
+      MUSIC_GO_PORT: 3201
+      MUSIC_GO_TOKEN: ${MUSIC_GO_TOKEN:?configure MUSIC_GO_TOKEN}
+      MUSIC_GO_TIMEOUT_MS: ${MUSIC_GO_TIMEOUT_MS:-30000}
+      MUSIC_GO_MAX_CONCURRENT: ${MUSIC_GO_MAX_CONCURRENT:-16}
+      MUSIC_GO_MAX_RESPONSE_BYTES: ${MUSIC_GO_MAX_RESPONSE_BYTES:-33554432}
+      NO_PROXY: "*"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    healthcheck:
+      test: ["CMD", "music-go", "healthcheck"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - music-network
+# Reserved (not instantiated): music-kg:3202 and music-wy:3203.
+networks:
+  music-network:
+    driver: bridge
+volumes:
+  music-data:
