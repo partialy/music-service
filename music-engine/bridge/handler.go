@@ -10,15 +10,17 @@ import (
 )
 
 type invocation struct {
-	Platform   string          `json:"platform"`
-	Action     string          `json:"action"`
-	Params     json.RawMessage `json:"params"`
-	Credential string          `json:"credential"`
-	RequestID  string          `json:"request_id"`
+	Platform       string          `json:"platform"`
+	Action         string          `json:"action"`
+	Params         json.RawMessage `json:"params"`
+	Credential     string          `json:"credential"`
+	RequestID      string          `json:"request_id"`
+	CaptureCookies bool            `json:"capture_cookies,omitempty"`
 }
 type outcome struct {
-	value any
-	err   error
+	value   any
+	err     error
+	cookies []string
 }
 
 func send(w http.ResponseWriter, status int, v any, max int64) {
@@ -91,15 +93,22 @@ func New(c Config) http.Handler {
 			defer func() {
 				<-slots
 				if recover() != nil {
-					done <- outcome{nil, &apiError{502, "upstream", "Upstream operation failed"}}
+					done <- outcome{err: &apiError{502, "upstream", "Upstream operation failed"}}
 				}
 			}()
+			if req.CaptureCookies {
+				done <- invokeCookieWorker(ctx, c, req)
+				return
+			}
 			p := e.new(req.Credential)
 			value, err := run(e, p, req.Action, req.Params)
-			done <- outcome{value, err}
+			done <- outcome{value: value, err: err}
 		}()
 		select {
 		case result := <-done:
+			for _, cookie := range result.cookies {
+				w.Header().Add("Set-Cookie", cookie)
+			}
 			if result.err != nil {
 				fail(w, classify(result.err), c.MaxResponse)
 				return

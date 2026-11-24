@@ -68,7 +68,7 @@ async function main() {
       assert.equal(sharedPost.status,200);assert.equal(seen.at(-1).headers.cookie,'token=managed-secret');
       const caller=await request(proxy+'/native/test',{method:'POST',headers:{Cookie:'caller=own-value'},body:'x'});
       assert.equal(caller.status,201);assert.equal(seen.at(-1).headers.cookie,'caller=own-value');
-      assert.equal(caller.headers.getSetCookie().length,2);assert.ok(caller.headers.getSetCookie()[0].includes('Path=/api/v1/proxy/'+engine+'/'));
+      assert.equal(caller.headers.getSetCookie().length,0);
       const ownQuery=await request(proxy+'/search?keywords=test&cookie=caller%3Down');
       assert.equal(ownQuery.status,200);assert.equal(seen.at(-1).headers.cookie,undefined);assert.match(seen.at(-1).url,/cookie=caller%3Down/);
       const ownBody=await request(proxy+'/search',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"keywords":"test","cookie":"caller=own"}'});

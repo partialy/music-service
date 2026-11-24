@@ -35,6 +35,15 @@ func main() {
 	}
 	_ = os.Setenv("NO_PROXY", "*")
 	bridge.RestrictOutbound()
+	if len(os.Args) > 1 && os.Args[1] == "cookie-worker" {
+		output := os.Stdout
+		// SDK diagnostics must not contaminate the private result protocol.
+		os.Stdout = os.Stderr
+		if err := bridge.RunCookieWorker(cfg, os.Stdin, output); err != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	srv := &http.Server{Addr: cfg.Host + ":" + cfg.Port, Handler: bridge.New(cfg), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: cfg.Timeout + 10*time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

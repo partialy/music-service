@@ -4,20 +4,25 @@ import type { Response } from 'express';
 
 export class MusicEngineClient {
   constructor(private readonly config: AppConfig) {}
-  async health(): Promise<unknown> { return JSON.parse(await this.call('/healthz')); }
-  async platforms(): Promise<string> { return this.call('/platforms'); }
+  async health(): Promise<unknown> { return JSON.parse((await this.call('/healthz')).raw); }
+  async platforms(): Promise<string> { return (await this.call('/platforms')).raw; }
   async invoke(platform: string, action: string, params: Record<string, unknown>, credential = '', requestId = ''): Promise<string> {
-    return this.call('/invoke', { platform, action, params, credential, request_id: requestId });
+    return (await this.invokeWithCookies(platform, action, params, credential, requestId, false)).raw;
   }
-  private async call(path: string, body?: unknown): Promise<string> {
+  async invokeWithCookies(platform: string, action: string, params: Record<string, unknown>, credential = '', requestId = '', captureCookies = false) {
+    return this.call('/invoke', { platform, action, params, credential, request_id: requestId, ...(captureCookies ? { capture_cookies: true } : {}) });
+  }
+  private async call(path: string, body?: unknown): Promise<{raw: string; cookies: string[]}> {
     if (!this.config.musicGoToken && path !== '/healthz') throw new ApiError(503, 'server', 'Music engine is not configured');
     const signal = AbortSignal.timeout(path === '/healthz' ? 2500 : this.config.musicGoTimeoutMs + 2000);
+    let cookies: string[] = [];
     try {
       const response = await fetch(this.config.musicGoUrl + path, {
         method: body === undefined ? 'GET' : 'POST',
         headers: { Authorization: 'Bearer ' + (this.config.musicGoToken ?? ''), Accept: 'application/json', 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body), signal, redirect: 'error',
       });
+      cookies = response.headers.getSetCookie();
       const reader = response.body?.getReader();
       const chunks: Uint8Array[] = [];
       let length = 0;
@@ -43,9 +48,9 @@ export class MusicEngineClient {
         if (status === 401 || status === 403) throw new ApiError(503, 'server', 'Music engine authentication failed');
         throw new ApiError(502, 'upstream', 'Upstream operation failed');
       }
-      return raw;
+      return { raw, cookies };
     } catch (err) {
-      if (err instanceof ApiError) throw err;
+      if (err instanceof ApiError) throw Object.assign(err, { cookies });
       if (signal.aborted) throw new ApiError(504, 'timeout', 'Music engine timed out');
       throw new ApiError(503, 'server', 'Music engine is not connected');
     }

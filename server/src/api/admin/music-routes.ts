@@ -144,6 +144,10 @@ export function createMusicAdminRoutes(db: Database.Database, credentials: Crede
 }
 
 function credentialTarget(platform: unknown, requestedAdapter: unknown) {
+  if (requestedAdapter === undefined && typeof platform === 'string') {
+    if (platform.startsWith('lib-')) { platform = platform.slice(4); requestedAdapter = 'lib'; }
+    else if (platform === 'kg-lite') { platform = 'kg'; requestedAdapter = 'kg-lite'; }
+  }
   if (!isPlatform(platform) || (requestedAdapter !== undefined && requestedAdapter !== 'lib' && !(platform === 'kg' && (requestedAdapter === 'kg' || requestedAdapter === 'kg-lite')) && !(platform === 'wy' && requestedAdapter === 'wy'))) {
     throw new ApiError(400, 'input', 'Unknown platform or adapter');
   }

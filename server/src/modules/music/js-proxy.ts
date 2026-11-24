@@ -23,7 +23,7 @@ function unsafe(value: unknown, secrets: string[]): boolean {
   if (value && typeof value === 'object') return Object.entries(value).some(([k,v])=>secretKey.test(k)||unsafe(v,secrets));
   return false;
 }
-function scopedCookie(cookie: string, prefix: string): string | undefined {
+export function scopedCookie(cookie: string, prefix: string): string | undefined {
   const [pair, ...attrs] = cookie.split(';');
   if (!pair || !pair.includes('=')) return;
   // Host-only cookies with a root-only browser constraint cannot be isolated by path.
@@ -72,7 +72,7 @@ function decoded(body: Buffer, encoding: string, max: number) {
   if (!encoding || encoding==='identity') return body;
   throw new ApiError(502,'upstream','Unsupported upstream JSON encoding');
 }
-function setHeaders(res: Response, headers: http.IncomingHttpHeaders, json: boolean, managed: boolean, prefix: string, url: URL) {
+function setHeaders(res: Response, headers: http.IncomingHttpHeaders, json: boolean, managed: boolean, prefix: string, url: URL, suppressCookies: boolean) {
   const omit = excluded(headers);
   for(const [key,value] of Object.entries(headers)) {
     if (value===undefined || omit.has(key) || key.startsWith('access-control-') || key.startsWith('cross-origin-') ||
@@ -82,7 +82,7 @@ function setHeaders(res: Response, headers: http.IncomingHttpHeaders, json: bool
   }
   if (!managed) {
     const cookies=(headers['set-cookie']??[]).map(c=>scopedCookie(c,prefix)).filter((c):c is string=>Boolean(c));
-    if(cookies.length) res.setHeader('Set-Cookie',cookies);
+    if(!suppressCookies && cookies.length) res.setHeader('Set-Cookie',cookies);
     if(headers.location) {
       try {
         const dest=new URL(headers.location,url);
@@ -169,7 +169,7 @@ export function jsProxyRouter(config: AppConfig, engine: Engine, credentials?: C
     const json=/\b(?:application\/(?:[\w.+-]*\+)?json|text\/json)\b/i.test(String(result.headers['content-type']??''));
     res.locals.outcome=status<400?'success':'upstream';
     if(req.method==='HEAD'||status===204||status===304||status===205) {
-      setHeaders(res,result.headers,false,managed,prefix,target);
+      setHeaders(res,result.headers,false,managed,prefix,target,Boolean(credentials));
       return res.status(status).end();
     }
     if(json) {
@@ -177,12 +177,12 @@ export function jsProxyRouter(config: AppConfig, engine: Engine, credentials?: C
       try {raw=new TextDecoder('utf-8',{fatal:true}).decode(decoded(result.body,String(result.headers['content-encoding']??''),config.musicGoMaxResponseBytes));value=JSON.parse(raw);}
       catch {throw new ApiError(502,'upstream','Invalid upstream JSON response');}
       if(managed && unsafe(value,[managedCookie,...Object.values(cookieMap(managedCookie))])) throw new ApiError(502,'upstream','Unsafe managed response');
-      setHeaders(res,result.headers,true,managed,prefix,target);
+      setHeaders(res,result.headers,true,managed,prefix,target,Boolean(credentials));
       const success=status<400;
       return res.status(status).type('application/json').send('{"code":'+(success?0:-1)+',"msg":"'+(success?'OK':'Upstream request failed')+'","data":'+raw+',"success":'+success+'}');
     }
     if(managed) throw new ApiError(502,'upstream','Managed response must be JSON');
-    setHeaders(res,result.headers,false,false,prefix,target);
+    setHeaders(res,result.headers,false,false,prefix,target,Boolean(credentials));
     // Native non-JSON bytes remain available; active content cannot execute in the Admin origin.
     res.set('Content-Security-Policy',"default-src 'none'; sandbox; frame-ancestors 'none'");
     res.set('X-Content-Type-Options','nosniff');
