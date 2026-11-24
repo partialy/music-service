@@ -1,5 +1,5 @@
-# 平台 Cookie
+# 平台 Cookie 列表
 
-`GET /api/v1/admin/credentials` 列出平台、适配器和状态。
+`GET /api/v1/admin/credentials`
 
-`PUT /api/v1/admin/credentials/:platform` 保存，`DELETE` 停用，`POST /api/v1/admin/credentials/:platform/test` 检测。可用 `adapter` 参数选择适配器。
+无需查询参数。返回平台、适配器、是否启用及修改时间。列表不会返回保存的 Cookie。

@@ -8,6 +8,7 @@ import {
   exportApiDocs, getApiDocDetail, getApiDocsCatalog,
   type ApiDocAudience, type ApiDocCatalog, type ApiDocDetail, type ApiDocMethod,
 } from '../../api/apiDocs';
+import { canTryMusic, MusicApiTester } from './MusicApiTester';
 import { JsonCodeBlock } from './JsonCodeBlock';
 import './apiDocs.css';
 
@@ -322,6 +323,7 @@ export function ApiDocsPage() {
                     currentDocPath={detail.docPath}
                     onNavigateDoc={selectDoc}
                   />
+                  {canTryMusic(detail) && <MusicApiTester key={detail.docPath} doc={detail} />}
                 </>
               )}
             </Spin>

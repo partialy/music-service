@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Form, Input, Tabs, Row, Select, Space, Statistic, Table, Tag, App } from 'antd';
 import { request } from '../../api/client';
@@ -73,7 +74,7 @@ export function MusicOperationsPage() {
   return <main className="dashboard-page">
     <header className="dashboard-header">
       <h1>{leaf}</h1>
-      <Button onClick={refresh} loading={loading}>刷新</Button>
+      <Space><Link to="/api-docs?doc=client%2Fmusic-lib%2Fsong-search.md">接口文档与试调</Link><Button onClick={refresh} loading={loading}>刷新</Button></Space>
     </header>
     <Tabs activeKey={tab} items={tabs} onChange={(key) => { setTab(key); setPage(1); }} />
       {error && <Alert showIcon type="error" message={error} />}

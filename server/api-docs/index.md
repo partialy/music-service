@@ -7,6 +7,11 @@
 - JSON 返回 `{ code, msg, data, success }`。成功为 `0`，失败为 `-1`。
 - 分页使用 `offset` 和 `limit`。
 
+- 音乐接口的 `data` 保留上游返回。业务失败时查看 `success` 和 `msg`，HTTP 200 也可能包含业务失败。
+- 在线文档支持对公开只读音乐接口和托管代理发起 GET，并展示 HTTP 状态、响应体和耗时。
+
+---
+
 ## 管理端接口（`admin/`）
 
 ### 系统管理（`admin/system-config`）
@@ -113,6 +118,18 @@
 
 ---
 
+### 音乐运营
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 运营概览 | `GET` | `/api/v1/admin/music/overview` | 网关 | [overview.md](admin/music/overview.md) |
+| 请求明细 | `GET` | `/api/v1/admin/music/requests` | 网关 | [requests.md](admin/music/requests.md) |
+| 平台 Cookie | `GET` | `/api/v1/admin/credentials` | 网关 | [credentials.md](admin/music/credentials.md) |
+| 错误分析 | `GET` | `/api/v1/admin/music/errors` | 网关 | [errors.md](admin/music/errors.md) |
+| 保存平台 Cookie | `PUT` | `/api/v1/admin/credentials/:platform` | 网关 | [save-credential.md](admin/music/save-credential.md) |
+| 停用平台 Cookie | `DELETE` | `/api/v1/admin/credentials/:platform` | 网关 | [disable-credential.md](admin/music/disable-credential.md) |
+| 检测平台 Cookie | `POST` | `/api/v1/admin/credentials/:platform/test` | 网关 | [test-credential.md](admin/music/test-credential.md) |
+
 ## 客户端 / 公开接口（`client/`）
 
 ### 文件上传（`client/upload`）
@@ -154,14 +171,64 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 服务就绪探针 | `GET` | `/api/v1/health` | 否 | [healthCheck.md](client/health/healthCheck.md) |
 
-### 音乐运营
+### 音乐聚合
 
 | 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
 | :--- | :--- | :--- | :--- | :--- |
-| 运营概览 | `GET` | `/api/v1/admin/music/overview` | 网关 | [overview.md](admin/music/overview.md) |
-| 请求明细 | `GET` | `/api/v1/admin/music/requests` | 网关 | [requests.md](admin/music/requests.md) |
-| 平台 Cookie | `GET` | `/api/v1/admin/credentials` | 网关 | [credentials.md](admin/music/credentials.md) |
-| 错误分析 | `GET` | `/api/v1/admin/music/errors` | 网关 | [requests.md](admin/music/requests.md) |
-| 保存平台 Cookie | `PUT` | `/api/v1/admin/credentials/:platform` | 网关 | [credentials.md](admin/music/credentials.md) |
-| 停用平台 Cookie | `DELETE` | `/api/v1/admin/credentials/:platform` | 网关 | [credentials.md](admin/music/credentials.md) |
-| 检测平台 Cookie | `POST` | `/api/v1/admin/credentials/:platform/test` | 网关 | [credentials.md](admin/music/credentials.md) |
+| 平台能力 | `GET` | `/api/v1/lib/platform/list` | 无需鉴权 | [查看文档](client/music-lib/platform-list.md) |
+| 搜索歌曲 | `GET` | `/api/v1/lib/song/search` | 无需鉴权 | [查看文档](client/music-lib/song-search.md) |
+| 播放地址 | `GET` | `/api/v1/lib/song/url` | 无需鉴权 | [查看文档](client/music-lib/song-url.md) |
+| 歌词 | `GET` | `/api/v1/lib/song/lyric` | 无需鉴权 | [查看文档](client/music-lib/song-lyric.md) |
+| 搜索歌单 | `GET` | `/api/v1/lib/playlist/search` | 无需鉴权 | [查看文档](client/music-lib/playlist-search.md) |
+| 歌单曲目 | `GET` | `/api/v1/lib/playlist/tracks` | 无需鉴权 | [查看文档](client/music-lib/playlist-tracks.md) |
+| 推荐歌单 | `GET` | `/api/v1/lib/playlist/recommended` | 无需鉴权 | [查看文档](client/music-lib/playlist-recommended.md) |
+| 榜单列表 | `GET` | `/api/v1/lib/ranking/list` | 无需鉴权 | [查看文档](client/music-lib/ranking-list.md) |
+| 榜单曲目 | `GET` | `/api/v1/lib/ranking/tracks` | 无需鉴权 | [查看文档](client/music-lib/ranking-tracks.md) |
+
+### 酷狗原生
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 酷狗搜索 | `GET` | `/api/v1/kg/search` | 无需鉴权 | [查看文档](client/music-kg/search.md) |
+| 热门搜索 | `GET` | `/api/v1/kg/search/hot` | 无需鉴权 | [查看文档](client/music-kg/search-hot.md) |
+| 搜索联想 | `GET` | `/api/v1/kg/search/suggest` | 无需鉴权 | [查看文档](client/music-kg/search-suggest.md) |
+| 默认搜索词 | `GET` | `/api/v1/kg/search/default` | 无需鉴权 | [查看文档](client/music-kg/search-default.md) |
+| 酷狗播放地址 | `GET` | `/api/v1/kg/song/url` | 无需鉴权 | [查看文档](client/music-kg/song-url.md) |
+| 酷狗播放地址新版 | `GET` | `/api/v1/kg/song/url/new` | 无需鉴权 | [查看文档](client/music-kg/song-url-new.md) |
+| 查找酷狗歌词 | `GET` | `/api/v1/kg/search/lyric` | 无需鉴权 | [查看文档](client/music-kg/search-lyric.md) |
+| 下载酷狗歌词 | `GET` | `/api/v1/kg/lyric` | 无需鉴权 | [查看文档](client/music-kg/lyric.md) |
+| 酷狗专辑详情 | `GET` | `/api/v1/kg/album/detail` | 无需鉴权 | [查看文档](client/music-kg/album-detail.md) |
+| 酷狗专辑曲目 | `GET` | `/api/v1/kg/album/songs` | 无需鉴权 | [查看文档](client/music-kg/album-songs.md) |
+| 酷狗歌单曲目 | `GET` | `/api/v1/kg/playlist/track/all` | 无需鉴权 | [查看文档](client/music-kg/playlist-track-all.md) |
+| 酷狗推荐歌单 | `GET` | `/api/v1/kg/top/playlist` | 无需鉴权 | [查看文档](client/music-kg/top-playlist.md) |
+| 酷狗榜单列表 | `GET` | `/api/v1/kg/rank/list` | 无需鉴权 | [查看文档](client/music-kg/rank-list.md) |
+| 酷狗榜单曲目 | `GET` | `/api/v1/kg/rank/audio` | 无需鉴权 | [查看文档](client/music-kg/rank-audio.md) |
+| 酷狗完整路由清单 | `GET` | `/api/v1/kg/**` | 按接口要求 | [查看文档](client/music-kg/routes.md) |
+
+### 音乐托管代理
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 搜索歌曲（lib 代理） | `GET` | `/api/v1/proxy/lib/song/search` | 需托管 Cookie | [查看文档](client/music-proxy/lib-song-search.md) |
+| 播放地址（lib 代理） | `GET` | `/api/v1/proxy/lib/song/url` | 需托管 Cookie | [查看文档](client/music-proxy/lib-song-url.md) |
+| 歌词（lib 代理） | `GET` | `/api/v1/proxy/lib/song/lyric` | 需托管 Cookie | [查看文档](client/music-proxy/lib-song-lyric.md) |
+| 搜索歌单（lib 代理） | `GET` | `/api/v1/proxy/lib/playlist/search` | 需托管 Cookie | [查看文档](client/music-proxy/lib-playlist-search.md) |
+| 歌单曲目（lib 代理） | `GET` | `/api/v1/proxy/lib/playlist/tracks` | 需托管 Cookie | [查看文档](client/music-proxy/lib-playlist-tracks.md) |
+| 推荐歌单（lib 代理） | `GET` | `/api/v1/proxy/lib/playlist/recommended` | 需托管 Cookie | [查看文档](client/music-proxy/lib-playlist-recommended.md) |
+| 榜单列表（lib 代理） | `GET` | `/api/v1/proxy/lib/ranking/list` | 需托管 Cookie | [查看文档](client/music-proxy/lib-ranking-list.md) |
+| 榜单曲目（lib 代理） | `GET` | `/api/v1/proxy/lib/ranking/tracks` | 需托管 Cookie | [查看文档](client/music-proxy/lib-ranking-tracks.md) |
+| 酷狗搜索（kg 代理） | `GET` | `/api/v1/proxy/kg/search` | 需托管 Cookie | [查看文档](client/music-proxy/kg-search.md) |
+| 热门搜索（kg 代理） | `GET` | `/api/v1/proxy/kg/search/hot` | 需托管 Cookie | [查看文档](client/music-proxy/kg-search-hot.md) |
+| 搜索联想（kg 代理） | `GET` | `/api/v1/proxy/kg/search/suggest` | 需托管 Cookie | [查看文档](client/music-proxy/kg-search-suggest.md) |
+| 默认搜索词（kg 代理） | `GET` | `/api/v1/proxy/kg/search/default` | 需托管 Cookie | [查看文档](client/music-proxy/kg-search-default.md) |
+| 酷狗播放地址（kg 代理） | `GET` | `/api/v1/proxy/kg/song/url` | 需托管 Cookie | [查看文档](client/music-proxy/kg-song-url.md) |
+| 酷狗播放地址新版（kg 代理） | `GET` | `/api/v1/proxy/kg/song/url/new` | 需托管 Cookie | [查看文档](client/music-proxy/kg-song-url-new.md) |
+| 查找酷狗歌词（kg 代理） | `GET` | `/api/v1/proxy/kg/search/lyric` | 需托管 Cookie | [查看文档](client/music-proxy/kg-search-lyric.md) |
+| 下载酷狗歌词（kg 代理） | `GET` | `/api/v1/proxy/kg/lyric` | 需托管 Cookie | [查看文档](client/music-proxy/kg-lyric.md) |
+| 酷狗专辑详情（kg 代理） | `GET` | `/api/v1/proxy/kg/album/detail` | 需托管 Cookie | [查看文档](client/music-proxy/kg-album-detail.md) |
+| 酷狗专辑曲目（kg 代理） | `GET` | `/api/v1/proxy/kg/album/songs` | 需托管 Cookie | [查看文档](client/music-proxy/kg-album-songs.md) |
+| 酷狗歌单曲目（kg 代理） | `GET` | `/api/v1/proxy/kg/playlist/track/all` | 需托管 Cookie | [查看文档](client/music-proxy/kg-playlist-track-all.md) |
+| 酷狗推荐歌单（kg 代理） | `GET` | `/api/v1/proxy/kg/top/playlist` | 需托管 Cookie | [查看文档](client/music-proxy/kg-top-playlist.md) |
+| 酷狗榜单列表（kg 代理） | `GET` | `/api/v1/proxy/kg/rank/list` | 需托管 Cookie | [查看文档](client/music-proxy/kg-rank-list.md) |
+| 酷狗榜单曲目（kg 代理） | `GET` | `/api/v1/proxy/kg/rank/audio` | 需托管 Cookie | [查看文档](client/music-proxy/kg-rank-audio.md) |
+| 代理平台能力 | `GET` | `/api/v1/proxy/lib/platform/list` | 无需鉴权 | [查看文档](client/music-proxy/lib-platform-list.md) |
