@@ -43,3 +43,7 @@ NeteaseCloudMusicApi 4.34.1: https://registry.npmjs.org/NeteaseCloudMusicApi ，
 ## 源码备份与恢复
 
 upstream-sources/ 跟踪三个上游当前固定版原始归档（另含 Go x/text 依赖），约 14 MB。各 Dockerfile 默认从项目本地备份构建、核验 SHA256，不再下载主项目源码。Go 可使用本地 Go Module proxy；JS 依赖仍需 npm/pnpm 缓存或网络。恢复和升级说明见 upstream-sources/README.md。不含 node_modules、账号、运行数据，也不保证音乐站点接口本身永久可用。
+
+## 原版接口文档
+
+Admin 侧栏原版接口文档（/upstream-api-docs），可切换 WY/KG 和原版首页/文档、刷新、新窗口打开。开发环境 5200 由 Vite 代理，生产 3200 由 Node 同源提供。/upstream-docs/wy/ 和 /upstream-docs/kg/ 对应原版首页，其 docs/ 对应内置原版文档。Node 只转发固定静态资源，原版示例的已公开查询使用统一 API，其他内部演示不开放。Docsify 4.13.1 本地资源，保留原版 Markdown 和 Vue 主题，不加载第三方脚本、Service Worker 或远程字体；外部图徽可能不显示。两个子服务无需额外发布端口。

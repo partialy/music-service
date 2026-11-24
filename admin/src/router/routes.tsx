@@ -8,6 +8,7 @@ import { OperationLogsPage } from '../pages/operation-logs/OperationLogsPage';
 import { VisitLogsPage } from '../pages/visit-logs/VisitLogsPage';
 import { FilesPage } from '../pages/files/FilesPage';
 import { MenuManagementPage } from '../pages/menus/MenuManagementPage';
+import { UpstreamDocsPage } from '../pages/api-docs/UpstreamDocsPage';
 import { ApiDocsPage } from '../pages/api-docs/ApiDocsPage';
 import { NotFoundPage } from '../pages/errors/NotFoundPage';
 import { DictionariesPage } from '../pages/dictionaries/DictionariesPage';
@@ -21,6 +22,7 @@ export const router = createBrowserRouter([
     element: <AdminLayout />,
     children: [
       { path: 'music', element: <MusicOperationsPage /> },
+      { path: 'upstream-api-docs', element: <UpstreamDocsPage /> },
       {
         index: true,
         element: <DashboardPage />,

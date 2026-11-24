@@ -24,7 +24,9 @@ interface MenuRow {
   visible: number;
 }
 
+const upstreamDocsMenu: MenuRecord = { key: 'upstream-api-docs', label: '原版接口文档', type: 'route', parentKey: null, path: '/upstream-api-docs', action: null, icon: 'book', sort: 2, visible: true };
 const defaultMenus: MenuRecord[] = [
+  upstreamDocsMenu,
   { key: 'music', label: '音乐运营', type: 'route', parentKey: null, path: '/music', action: null, icon: 'bar-chart', sort: 1, visible: true },
   { key: 'home', label: '首页', type: 'route', parentKey: null, path: '/', action: null, icon: 'layout-dashboard', sort: 0, visible: true },
   { key: 'system-settings', label: '系统设置', type: 'group', parentKey: null, path: null, action: null, icon: 'settings', sort: 1, visible: true },
@@ -67,14 +69,23 @@ export class MenuRepository {
   private initialize(): void {
     this.db.transaction(() => {
       const marker = this.db.prepare('SELECT 1 FROM sys_config WHERE key = ?').get(initializedKey);
-      if (marker) return;
-      const count = this.db.prepare('SELECT COUNT(*) AS count FROM menu').get() as { count: number };
-      if (count.count === 0) this.insert(defaultMenus);
       const now = new Date().toISOString();
-      this.db.prepare(`
-        INSERT INTO sys_config (key, name, value, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?)
-      `).run(initializedKey, '菜单初始化标记', 'true', now, now);
+      if (!marker) {
+        const count = this.db.prepare('SELECT COUNT(*) AS count FROM menu').get() as { count: number };
+        if (count.count === 0) this.insert(defaultMenus);
+        this.db.prepare(`
+          INSERT INTO sys_config (key, name, value, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?)
+        `).run(initializedKey, '菜单初始化标记', 'true', now, now);
+      }
+      const docsMarker = 'menu_upstream_docs_initialized';
+      if (!this.db.prepare('SELECT 1 FROM sys_config WHERE key = ?').get(docsMarker)) {
+        if (!this.db.prepare('SELECT 1 FROM menu WHERE key = ? OR path = ?').get(upstreamDocsMenu.key, upstreamDocsMenu.path)) {
+          this.insert([upstreamDocsMenu]);
+        }
+        this.db.prepare('INSERT INTO sys_config (key, name, value, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+          .run(docsMarker, '原版接口文档菜单初始化标记', 'true', now, now);
+      }
     })();
   }
 

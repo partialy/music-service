@@ -23,6 +23,7 @@ export const PAGE_REGISTRY: readonly PageRecord[] = [
   { path: '/files', name: '文件管理', defaultKey: 'files', defaultIcon: 'folder', defaultMenu: true, menuSelectable: true },
   { path: '/upload-settings', name: '上传设置', defaultKey: 'upload-settings', defaultIcon: 'cloud', defaultMenu: false, menuSelectable: true },
   { path: '/menus', name: '菜单管理', defaultKey: 'menu-management', defaultIcon: 'menu', defaultMenu: true, menuSelectable: true },
+  { path: '/upstream-api-docs', name: '原版接口文档', defaultKey: 'upstream-api-docs', defaultIcon: 'book', defaultMenu: true, menuSelectable: true },
   { path: '/api-docs', name: '接口文档', defaultKey: 'api-docs', defaultIcon: 'book', defaultMenu: false, menuSelectable: true },
   { path: '/404', name: '页面不存在', defaultKey: 'not-found', defaultIcon: null, defaultMenu: false, menuSelectable: false },
 ];

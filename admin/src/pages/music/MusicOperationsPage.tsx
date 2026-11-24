@@ -89,7 +89,7 @@ export function MusicOperationsPage() {
   return <main className="dashboard-page">
     <header className="dashboard-header">
       <h1>{leaf}</h1>
-      <Space><Tag color={engineAvailable ? "green" : "default"}>Go {engineAvailable ? "在线" : "离线"}</Tag><Tag color={kgAvailable ? "green" : "default"}>KG {kgAvailable ? "在线" : "离线"}</Tag><Tag color={wyAvailable ? "green" : "default"}>WY {wyAvailable ? "在线" : "离线"}</Tag><Link to="/api-docs">接口文档</Link><Button onClick={refresh} loading={loading}>刷新</Button></Space>
+      <Space><Tag color={engineAvailable ? "green" : "default"}>Go {engineAvailable ? "在线" : "离线"}</Tag><Tag color={kgAvailable ? "green" : "default"}>KG {kgAvailable ? "在线" : "离线"}</Tag><Tag color={wyAvailable ? "green" : "default"}>WY {wyAvailable ? "在线" : "离线"}</Tag><Link to="/api-docs">接口文档</Link><Link to="/upstream-api-docs">原版接口文档</Link><Button onClick={refresh} loading={loading}>刷新</Button></Space>
     </header>
     <Tabs activeKey={tab} items={tabs} onChange={(key) => { setTab(key); setPage(1); }} />
       {error && <Alert showIcon type="error" message={error} />}

@@ -28,6 +28,10 @@ export default defineConfig(({ mode }) => {
     strictPort: true,
     host: true,
     proxy: {
+      '/upstream-docs': {
+        target: env.SERVER_PROXY_TARGET || 'http://127.0.0.1:3200',
+        changeOrigin: false,
+      },
       '/api/v1': {
         target: env.SERVER_PROXY_TARGET || 'http://127.0.0.1:3200',
         changeOrigin: false,

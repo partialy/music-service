@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 import { Alert, Button, Collapse, Empty, Input, Segmented, Spin, Tag, Typography, message } from 'antd';
 import { BookOpen, Braces, Download, FileText, LockKeyhole, Search } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -199,7 +199,8 @@ export function ApiDocsPage() {
             <h1>接口文档</h1>
             <p>实时解析 <code>server/api-docs/</code> 目录与 Markdown 文档，保持服务端文档与在线预览一致。</p>
           </div>
-          <Button icon={<Download size={16} />} loading={exporting} onClick={() => void handleExport()}>
+          <Link to="/upstream-api-docs"><Button icon={<BookOpen size={16} />}>原版接口文档</Button></Link>
+            <Button icon={<Download size={16} />} loading={exporting} onClick={() => void handleExport()}>
             导出完整文档
           </Button>
         </div>
