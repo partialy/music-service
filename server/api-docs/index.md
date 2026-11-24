@@ -140,6 +140,12 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | 创建扫码会话 | POST | /api/v1/admin/music/login/create | 管理令牌 | [查看文档](admin/music/music-login-create.md) |
 | 检查扫码会话 | POST | /api/v1/admin/music/login/check | 管理令牌 | [查看文档](admin/music/music-login-check.md) |
 
+### KG 引擎管理（admin/music）
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| KG 引擎状态 | GET | /api/v1/admin/music/engine/kg | 网关 | [查看文档](admin/music/music-engine-kg.md) |
+
 ## 客户端 / 公开接口（`client/`）
 
 ### 文件上传（`client/upload`）
@@ -232,3 +238,76 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | 排行榜 | `GET` | `/api/v1/proxy/lib/ranking/list` | 需托管凭据 | [查看文档](client/music-proxy/ranking-list.md) |
 | 榜单曲目 | `GET` | `/api/v1/proxy/lib/ranking/tracks` | 需托管凭据 | [查看文档](client/music-proxy/ranking-tracks.md) |
 | 酷狗 Songinfo 地址 | `POST` | `/api/v1/proxy/lib/song/url/songinfo` | 需托管凭据 | [查看文档](client/music-proxy/song-url-songinfo.md) |
+
+### 酷狗 JS 直连（client/music-kg）
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 歌曲/歌单/歌手搜索 | GET | /api/v1/kg/search | 无需鉴权 | [查看文档](client/music-kg/kg-search.md) |
+| 热搜 | GET | /api/v1/kg/search/hot | 无需鉴权 | [查看文档](client/music-kg/kg-search-hot.md) |
+| 默认搜索词 | GET | /api/v1/kg/search/default | 无需鉴权 | [查看文档](client/music-kg/kg-search-default.md) |
+| 搜索建议 | GET | /api/v1/kg/search/suggest | 无需鉴权 | [查看文档](client/music-kg/kg-search-suggest.md) |
+| 歌词搜索 | GET | /api/v1/kg/search/lyric | 无需鉴权 | [查看文档](client/music-kg/kg-search-lyric.md) |
+| 歌词详情 | GET | /api/v1/kg/lyric | 无需鉴权 | [查看文档](client/music-kg/kg-lyric.md) |
+| 专辑信息 | GET | /api/v1/kg/album | 无需鉴权 | [查看文档](client/music-kg/kg-album.md) |
+| 专辑详情 | GET | /api/v1/kg/album/detail | 无需鉴权 | [查看文档](client/music-kg/kg-album-detail.md) |
+| 专辑歌曲 | GET | /api/v1/kg/album/songs | 无需鉴权 | [查看文档](client/music-kg/kg-album-songs.md) |
+| 歌手详情 | GET | /api/v1/kg/artist/detail | 无需鉴权 | [查看文档](client/music-kg/kg-artist-detail.md) |
+| 歌手专辑 | GET | /api/v1/kg/artist/albums | 无需鉴权 | [查看文档](client/music-kg/kg-artist-albums.md) |
+| 歌手单曲 | GET | /api/v1/kg/artist/audios | 无需鉴权 | [查看文档](client/music-kg/kg-artist-audios.md) |
+| 歌手列表 | GET | /api/v1/kg/artist/lists | 无需鉴权 | [查看文档](client/music-kg/kg-artist-lists.md) |
+| 歌单详情 | GET | /api/v1/kg/playlist/detail | 无需鉴权 | [查看文档](client/music-kg/kg-playlist-detail.md) |
+| 歌单曲目 | GET | /api/v1/kg/playlist/track/all | 无需鉴权 | [查看文档](client/music-kg/kg-playlist-track-all.md) |
+| 歌单分类 | GET | /api/v1/kg/playlist/tags | 无需鉴权 | [查看文档](client/music-kg/kg-playlist-tags.md) |
+| 相似歌单 | GET | /api/v1/kg/playlist/similar | 无需鉴权 | [查看文档](client/music-kg/kg-playlist-similar.md) |
+| 推荐及分类歌单 | GET | /api/v1/kg/top/playlist | 无需鉴权 | [查看文档](client/music-kg/kg-top-playlist.md) |
+| 新碟上架 | GET | /api/v1/kg/top/album | 无需鉴权 | [查看文档](client/music-kg/kg-top-album.md) |
+| 新歌速递 | GET | /api/v1/kg/top/song | 无需鉴权 | [查看文档](client/music-kg/kg-top-song.md) |
+| 排行榜列表 | GET | /api/v1/kg/rank/list | 无需鉴权 | [查看文档](client/music-kg/kg-rank-list.md) |
+| 排行榜详情 | GET | /api/v1/kg/rank/info | 无需鉴权 | [查看文档](client/music-kg/kg-rank-info.md) |
+| 排行榜曲目 | GET | /api/v1/kg/rank/audio | 无需鉴权 | [查看文档](client/music-kg/kg-rank-audio.md) |
+| 排行榜推荐 | GET | /api/v1/kg/rank/top | 无需鉴权 | [查看文档](client/music-kg/kg-rank-top.md) |
+| 音乐相关信息 | GET | /api/v1/kg/audio | 无需鉴权 | [查看文档](client/music-kg/kg-audio.md) |
+| 歌手专辑图片 | GET | /api/v1/kg/images | 无需鉴权 | [查看文档](client/music-kg/kg-images.md) |
+| 歌手图片 | GET | /api/v1/kg/images/audio | 无需鉴权 | [查看文档](client/music-kg/kg-images-audio.md) |
+| 歌曲评论 | GET | /api/v1/kg/comment/music | 无需鉴权 | [查看文档](client/music-kg/kg-comment-music.md) |
+| 专辑评论 | GET | /api/v1/kg/comment/album | 无需鉴权 | [查看文档](client/music-kg/kg-comment-album.md) |
+| 歌单评论 | GET | /api/v1/kg/comment/playlist | 无需鉴权 | [查看文档](client/music-kg/kg-comment-playlist.md) |
+| 本人歌单 | GET | /api/v1/kg/user/playlist | 本人授权凭据 | [查看文档](client/music-kg/kg-user-playlist.md) |
+| 本人收藏歌单曲目 | GET | /api/v1/kg/playlist/track/all/new | 本人授权凭据 | [查看文档](client/music-kg/kg-playlist-track-all-new.md) |
+| 授权歌曲地址 | GET | /api/v1/kg/song/url | 本人授权凭据 | [查看文档](client/music-kg/kg-song-url.md) |
+
+### 酷狗 JS 托管代理（client/music-proxy）
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 歌曲/歌单/歌手搜索 | GET | /api/v1/proxy/kg/search | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-search.md) |
+| 热搜 | GET | /api/v1/proxy/kg/search/hot | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-search-hot.md) |
+| 默认搜索词 | GET | /api/v1/proxy/kg/search/default | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-search-default.md) |
+| 搜索建议 | GET | /api/v1/proxy/kg/search/suggest | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-search-suggest.md) |
+| 歌词搜索 | GET | /api/v1/proxy/kg/search/lyric | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-search-lyric.md) |
+| 歌词详情 | GET | /api/v1/proxy/kg/lyric | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-lyric.md) |
+| 专辑信息 | GET | /api/v1/proxy/kg/album | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-album.md) |
+| 专辑详情 | GET | /api/v1/proxy/kg/album/detail | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-album-detail.md) |
+| 专辑歌曲 | GET | /api/v1/proxy/kg/album/songs | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-album-songs.md) |
+| 歌手详情 | GET | /api/v1/proxy/kg/artist/detail | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-artist-detail.md) |
+| 歌手专辑 | GET | /api/v1/proxy/kg/artist/albums | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-artist-albums.md) |
+| 歌手单曲 | GET | /api/v1/proxy/kg/artist/audios | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-artist-audios.md) |
+| 歌手列表 | GET | /api/v1/proxy/kg/artist/lists | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-artist-lists.md) |
+| 歌单详情 | GET | /api/v1/proxy/kg/playlist/detail | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-playlist-detail.md) |
+| 歌单曲目 | GET | /api/v1/proxy/kg/playlist/track/all | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-playlist-track-all.md) |
+| 歌单分类 | GET | /api/v1/proxy/kg/playlist/tags | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-playlist-tags.md) |
+| 相似歌单 | GET | /api/v1/proxy/kg/playlist/similar | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-playlist-similar.md) |
+| 推荐及分类歌单 | GET | /api/v1/proxy/kg/top/playlist | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-top-playlist.md) |
+| 新碟上架 | GET | /api/v1/proxy/kg/top/album | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-top-album.md) |
+| 新歌速递 | GET | /api/v1/proxy/kg/top/song | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-top-song.md) |
+| 排行榜列表 | GET | /api/v1/proxy/kg/rank/list | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-rank-list.md) |
+| 排行榜详情 | GET | /api/v1/proxy/kg/rank/info | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-rank-info.md) |
+| 排行榜曲目 | GET | /api/v1/proxy/kg/rank/audio | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-rank-audio.md) |
+| 排行榜推荐 | GET | /api/v1/proxy/kg/rank/top | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-rank-top.md) |
+| 音乐相关信息 | GET | /api/v1/proxy/kg/audio | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-audio.md) |
+| 歌手专辑图片 | GET | /api/v1/proxy/kg/images | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-images.md) |
+| 歌手图片 | GET | /api/v1/proxy/kg/images/audio | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-images-audio.md) |
+| 歌曲评论 | GET | /api/v1/proxy/kg/comment/music | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-comment-music.md) |
+| 专辑评论 | GET | /api/v1/proxy/kg/comment/album | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-comment-album.md) |
+| 歌单评论 | GET | /api/v1/proxy/kg/comment/playlist | 需 KG 专属托管凭据 | [查看文档](client/music-proxy/kg-comment-playlist.md) |

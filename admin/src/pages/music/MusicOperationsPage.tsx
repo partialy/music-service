@@ -38,17 +38,20 @@ export function MusicOperationsPage() {
   const [cookies, setCookies] = useState<CookieRow[]>([]);
   const [error, setError] = useState('');
   const [loginOpen, setLoginOpen] = useState(false);
+  const [kgAvailable, setKgAvailable] = useState(false);
   const [engineAvailable, setEngineAvailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const { message: toast } = App.useApp();
   const [form] = Form.useForm<{ platform: string; adapter?: string; cookie: string }>();
 
+  const selectedPlatform = Form.useWatch('platform', form);
   const refresh = () => setReload((n) => n + 1);
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
     request('/music/engine', (value) => value).then(response => { if (active) setEngineAvailable(Boolean((response.data as { available?: boolean })?.available)); }).catch(() => { if (active) setEngineAvailable(false); });
+    request('/music/engine/kg', value => value).then(response => { if (active) setKgAvailable(Boolean((response.data as {available?: boolean})?.available)); }).catch(() => { if (active) setKgAvailable(false); });
     const query = new URLSearchParams({ from: String(Date.now() - hours * 3600000), offset: String((page - 1) * 20) });
     if (platform) query.set('platform', platform);
     if (source) query.set('module', source);
@@ -84,7 +87,7 @@ export function MusicOperationsPage() {
   return <main className="dashboard-page">
     <header className="dashboard-header">
       <h1>{leaf}</h1>
-      <Space><Tag color={engineAvailable ? "green" : "default"}>Go {engineAvailable ? "在线" : "离线"}</Tag><Link to="/api-docs">接口文档</Link><Button onClick={refresh} loading={loading}>刷新</Button></Space>
+      <Space><Tag color={engineAvailable ? "green" : "default"}>Go {engineAvailable ? "在线" : "离线"}</Tag><Tag color={kgAvailable ? "green" : "default"}>KG {kgAvailable ? "在线" : "离线"}</Tag><Link to="/api-docs">接口文档</Link><Button onClick={refresh} loading={loading}>刷新</Button></Space>
     </header>
     <Tabs activeKey={tab} items={tabs} onChange={(key) => { setTab(key); setPage(1); }} />
       {error && <Alert showIcon type="error" message={error} />}
@@ -118,7 +121,7 @@ export function MusicOperationsPage() {
             }
           }}>
             <Form.Item name="platform" label="平台" rules={[{ required: true }]}><Select options={platformOptions} onChange={() => form.resetFields(['adapter'])} /></Form.Item>
-            <Form.Item name="adapter" label="适配器"><Select allowClear placeholder="平台默认" options={['lib'].map((value) => ({ value, label: value }))} /></Form.Item>
+            <Form.Item name="adapter" label="适配器"><Select allowClear placeholder="平台默认" options={(selectedPlatform === 'kg' ? ['lib','kg'] : ['lib']).map((value) => ({ value, label: value }))} /></Form.Item>
             <Form.Item name="cookie" label="Cookie" rules={[{ required: true }]}><Input.Password autoComplete="off" /></Form.Item>
             <Button type="primary" htmlType="submit">保存 Cookie</Button>
           </Form>
@@ -128,7 +131,7 @@ export function MusicOperationsPage() {
             { title: '状态', dataIndex: 'enabled', render: (enabled: number) => <Tag color={enabled ? 'green' : 'default'}>{enabled ? '启用' : '停用'}</Tag> },
             { title: '更新时间', dataIndex: 'updated_at', render: date },
             { title: '操作', render: (_, r: CookieRow) => <Space>
-              <Button size="small" disabled={!engineAvailable || !r.enabled || r.adapter === "kg"} onClick={() => void mutate('/credentials/' + r.platform + '/test' + suffix(r.adapter), { method: 'POST' })}>检测</Button>
+              <Button size="small" disabled={!r.enabled || (r.adapter === "kg" ? !kgAvailable : !engineAvailable)} onClick={() => void mutate('/credentials/' + r.platform + '/test' + suffix(r.adapter), { method: 'POST' })}>检测</Button>
               <Button size="small" disabled={!r.enabled} onClick={() => void mutate('/credentials/' + r.platform + suffix(r.adapter), { method: 'DELETE' })}>停用</Button>
             </Space> }]} />
       </Space>}

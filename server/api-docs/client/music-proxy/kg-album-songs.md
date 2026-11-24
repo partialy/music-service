@@ -1,0 +1,19 @@
+# 专辑歌曲（KG JS）
+
+`GET /api/v1/proxy/kg/album/songs`
+
+允许原生 query 参数：id、page、pagesize。ID/hash 等必须取自真实上游响应，分页从 1 开始，pagesize 最大 200。
+
+读取平台 kg、适配器 kg 的专属托管凭据，不回退 Go 或平台默认配置；不接受请求参数 Cookie。
+
+### 请求示例
+
+```http
+GET /api/v1/proxy/kg/album/songs?id=替换专辑ID&page=1&pagesize=30
+```
+
+### 响应
+
+原版 KuGouMusicApi JSON 整体作为 data，不对 status/error_code 或业务字段做转换。外层 success 表示 HTTP 请求成功，业务状态以 data 为准。HTTP 400 参数错误，502 上游/不安全响应，503 服务或凭据不可用，504 超时。不返回上游 Set-Cookie。
+
+[原版接口说明](https://github.com/MakcRe/KuGouMusicApi/blob/786fe07514b99158d19b24f7f5cea11977a1db67/docs/README.md)。实际可用性受上游、账号权益及网络影响。
