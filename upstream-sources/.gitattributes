@@ -1,0 +1,5 @@
+# Preserve archive and module metadata bytes across Windows/Linux checkouts.
+go/* -text
+kg/* -text
+wy/* -text
+SHA256SUMS text eol=lf
