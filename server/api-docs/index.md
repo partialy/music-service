@@ -184,7 +184,6 @@
 | 推荐歌单 | `GET` | `/api/v1/lib/playlist/recommended` | 无需鉴权 | [查看文档](client/music-lib/playlist-recommended.md) |
 | 榜单列表 | `GET` | `/api/v1/lib/ranking/list` | 无需鉴权 | [查看文档](client/music-lib/ranking-list.md) |
 | 榜单曲目 | `GET` | `/api/v1/lib/ranking/tracks` | 无需鉴权 | [查看文档](client/music-lib/ranking-tracks.md) |
-
 | Bilibili 视频详情 | `GET` | `/api/v1/lib/song/detail` | 无需鉴权 | [查看文档](client/music-lib/song-detail.md) |
 
 ### 酷狗原生

@@ -2,7 +2,7 @@
 
 `GET /api/v1/proxy/lib/playlist/search`
 
-支持 `wy/kg`。必填 `platform`、`keyword`，可选 `offset`、`limit`。
+支持 `wy/kg/jamendo`。必填 `platform`、`keyword`，可选 `offset`、`limit`。
 
 代理使用后台配置的托管 Cookie。缺失或停用时返回 HTTP 503。5sing 公开搜索仅支持匿名直连。
 

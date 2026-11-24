@@ -2,7 +2,7 @@
 
 `GET /api/v1/proxy/lib/ranking/tracks`
 
-支持 `kg/kw`。必填 `platform`、`id`（榜单 ID），可选 `offset`、`limit`。先从榜单列表取得 ID。
+支持 `wy/kg/kw`。必填 `platform`、`id`（榜单 ID），可选 `offset`、`limit`。先从榜单列表取得 ID。
 
 代理使用后台配置的托管 Cookie。缺失或停用时返回 HTTP 503。5sing 公开搜索仅支持匿名直连。
 
