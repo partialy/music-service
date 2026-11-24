@@ -25,7 +25,8 @@ export default defineConfig(({ mode }) => {
     },
   },
   server: {
-    port: 5300,
+    port: 5200,
+    strictPort: true,
     host: true,
     proxy: {
       '/api/v1': {

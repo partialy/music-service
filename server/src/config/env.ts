@@ -11,7 +11,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3200),
   SQLITE_PATH: z.string().min(1).optional(),
-  ADMIN_ORIGIN: z.url().default('http://127.0.0.1:5300'),
+  ADMIN_ORIGIN: z.url().default('http://127.0.0.1:5200'),
   TRUSTED_PROXIES: z.string().default(''),
 });
 
