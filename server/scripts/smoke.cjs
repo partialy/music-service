@@ -29,7 +29,7 @@ async function smoke() {
       assert.equal(typeof require('../dist/modules/kg/legacy/module/' + name), 'function', name);
     }
     assert.deepEqual((await request('/health')).body, { code: 0, msg: 'OK', data: { status: 'ok' }, success: true });
-    assert.equal((await request('/lib/platform/list')).body.data.length, 3);
+    assert.equal((await request('/lib/platform/list')).body.data.length, 9);
     const first = await request('/lib/song/search?platform=wy&keyword=music', { headers: { Cookie: 'client=direct' } });
     assert.deepEqual(first.body.data, { code: 200, result: ['native'] });
     assert.equal(requests.at(-1).cookie, 'client=direct');

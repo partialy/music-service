@@ -27,7 +27,6 @@ const { signKey, signatureAndroidParams, signatureRegisterParams, signatureWebPa
 const { parseCookieString } = require('./util');
 const { appid, clientver, liteAppid, liteClientver } = require('./config');
 const { resolveProxy } = require('./runtime');
-const { generateSimulate } = require('./generate_simulate');
 const { cryptoMd5, rsaEncrypt2, publicLiteRasKey, publicRasKey } = require('./crypto');
 
 // 酷狗云歌单服务（cloudlist）加密协议配置，区分标准版/概念版 lite
@@ -239,9 +238,7 @@ const createRequest = (options) => {
         // 如果有 SSA 验证码，生成模拟行为指纹（sid/edt）附加到响应中
         // 客户端拿到 sid/edt 后可以用于后续的验证请求
         if (ssaCode) {
-          const { edt, sid } = generateSimulate(mid, userid, dfid, webglHash);
-          if (edt) answer.body.edt = edt;
-          if (sid) answer.body.sid = sid;
+
           answer.body.ssaCode = ssaCode;
         }
         reject(answer);
@@ -251,9 +248,7 @@ const createRequest = (options) => {
 
         // 同样在成功时附加 SSA 验证码信息（某些接口成功时也需要二次验证）
         if (ssaCode) {
-          const { edt, sid } = generateSimulate(mid, userid, dfid, webglHash);
-          if (edt) answer.body.edt = edt;
-          if (sid) answer.body.sid = sid;
+
           answer.body.ssaCode = ssaCode;
         }
         resolve(answer);

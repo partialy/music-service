@@ -5,6 +5,12 @@ export const platformActions = {
   wy: [...songs, '/playlist/search', '/playlist/tracks', '/playlist/recommended', '/ranking/list'],
   kg: [...songs, '/playlist/search', '/playlist/tracks', '/playlist/recommended', '/ranking/list', '/ranking/tracks'],
   kw: [...songs, '/ranking/list', '/ranking/tracks'],
+  qq: ['/song/search'],
+  migu: ['/song/search'],
+  fivesing: ['/song/search'],
+  joox: ['/song/search'],
+  bilibili: ['/song/search'],
+  jamendo: ['/song/search'],
 } as const;
 export type Platform = keyof typeof platformActions;
 export type MusicAction = typeof platformActions[Platform][number];

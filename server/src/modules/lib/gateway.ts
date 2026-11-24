@@ -1,6 +1,7 @@
 import { ApiError } from '../../api/types';
 import { callKg } from '../kg/gateway';
 import { record, upstreamResult, type Cookies, type Inputs, type Result } from '../music/types';
+import { publicSearch } from './public-search';
 import type { MusicAction, Platform } from './platform-registry';
 
 const wyQuality: Record<string, string> = {
@@ -20,6 +21,10 @@ export async function callPlatform(platform: Platform, action: MusicAction, inpu
   cookies: Cookies, timeout: number): Promise<Result> {
   if (!action.startsWith('/song/')) return browsePlatform(platform, action, input, cookies, timeout);
   const id = action === '/song/search' ? required(input, 'keyword') : required(input, 'id');
+  if (action === '/song/search') {
+    const target = publicSearch(platform, id);
+    if (target) return requestPlatform(makeUrl(target.endpoint, target.query), cookies, timeout, target.headers);
+  }
   if (platform === 'kg') {
     if (action === '/song/search') return callKg('/search', { ...input, keywords: id, type: 'song' }, cookies, timeout);
     if (action === '/song/url') {
@@ -134,12 +139,15 @@ function makeUrl(base: string, query: Record<string, string>): URL {
   return url;
 }
 
-async function requestPlatform(url: URL, cookies: Cookies, timeout: number): Promise<Result> {
+async function requestPlatform(url: URL, cookies: Cookies, timeout: number, headers: Record<string, string> = {}): Promise<Result> {
+  if (url.protocol !== 'https:' && Object.keys(cookies).length) {
+    throw new ApiError(400, 'input', 'This public endpoint cannot accept a Cookie');
+  }
   try {
     const host = url.hostname.endsWith('.kuwo.cn') ? 'https://www.kuwo.cn/' : 'https://music.163.com/';
     const cookie = Object.entries(cookies).map(([name, value]) => name + '=' + value).join('; ');
     const response = await fetch(url, {
-      headers: { Accept: 'application/json, text/plain', Referer: host, ...(cookie ? { Cookie: cookie } : {}) },
+      headers: { Accept: 'application/json, text/plain', Referer: host, 'User-Agent': 'Mozilla/5.0', ...headers, ...(cookie ? { Cookie: cookie } : {}) },
       redirect: 'manual',
       signal: AbortSignal.timeout(timeout),
     });
@@ -148,10 +156,16 @@ async function requestPlatform(url: URL, cookies: Cookies, timeout: number): Pro
     try { data = JSON.parse(raw); } catch { /* Preserve text responses. */ }
     const fields = record(data);
     const failed = !response.ok || fields.success === false ||
-      (typeof fields.code === 'number' && fields.code !== 0 && fields.code !== 200);
+      failedCode(fields.code, true) || failedCode(fields.error_code, false);
     return upstreamResult(response.status, data, failed);
   } catch (error) {
     if (error instanceof Error && error.name === 'TimeoutError') throw new ApiError(504, 'timeout', 'Upstream request timed out');
     throw new ApiError(502, 'upstream', 'Platform request failed');
   }
+}
+
+function failedCode(value: unknown, allowHttpOk: boolean): boolean {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^-?\d+$/.test(value))) return false;
+  const code = Number(value);
+  return code !== 0 && !(allowHttpOk && code === 200);
 }
