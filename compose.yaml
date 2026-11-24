@@ -7,6 +7,8 @@ services:
     ports:
       - "${MUSIC_SERVICE_BIND:-127.0.0.1}:3200:3200"
     environment:
+      MUSIC_KG_URL: http://music-kg:3202
+      MUSIC_KG_TIMEOUT_MS: ${MUSIC_KG_TIMEOUT_MS:-30000}
       MUSIC_GO_URL: http://music-go:3201
       MUSIC_GO_TOKEN: ${MUSIC_GO_TOKEN:?configure MUSIC_GO_TOKEN}
       MUSIC_GO_TIMEOUT_MS: ${MUSIC_GO_TIMEOUT_MS:-30000}
@@ -40,7 +42,22 @@ services:
       start_period: 10s
     networks:
       - music-network
-# Reserved (not instantiated): music-kg:3202 and music-wy:3203.
+  music-kg:
+    build:
+      context: ./music-kg
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3202
+      platform: ""
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3202/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    networks:
+      - music-network
+# Reserved (not instantiated): music-wy:3203.
 networks:
   music-network:
     driver: bridge
