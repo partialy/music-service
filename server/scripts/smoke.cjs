@@ -48,7 +48,7 @@ async function smoke() {
     assert.equal((await request('/proxy/kg/login')).status, 404);
     assert.equal((await request('/admin/credentials/wy', { method: 'DELETE' })).status, 200);
     assert.ok((await request('/admin/music/overview')).body.success);
-    console.log('Smoke passed: health, pending Go bridge and credential lifecycle');
+    console.log('Smoke passed: health, offline Go bridge and credential lifecycle');
   } finally {
     global.fetch = nativeFetch;
     await new Promise((resolve) => server.close(resolve));

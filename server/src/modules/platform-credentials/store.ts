@@ -14,12 +14,12 @@ export class CredentialStore {
   }
   save(platform: string, adapter: string, cookie: string): void {
     if (!this.key) throw new ApiError(503, 'credentials', 'Cookie encryption key is not configured');
-    const cookies = cookieMap(cookie);
-    if (!Object.keys(cookies).length) throw new ApiError(400, 'input', 'Invalid Cookie');
+    if (!cookie.trim() || cookie.length > 16384 || /[\r\n]/.test(cookie)) throw new ApiError(400, 'input', 'Invalid credential');
+
     const nonce = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.key, nonce);
     cipher.setAAD(Buffer.from(JSON.stringify([platform, adapter])));
-    const body = Buffer.concat([cipher.update(JSON.stringify(cookies)), cipher.final()]);
+    const body = Buffer.concat([cipher.update(JSON.stringify({ version: 2, credential: cookie })), cipher.final()]);
     const sealed = Buffer.concat([nonce, cipher.getAuthTag(), body]).toString('base64');
     const now = Date.now();
     this.db.transaction(() => {
@@ -36,7 +36,8 @@ export class CredentialStore {
       if (change.changes) this.audit(platform, adapter, 'disable', now);
     })();
   }
-  read(platform: string, adapter: string): Cookies {
+  read(platform: string, adapter: string): Cookies { return cookieMap(this.readRaw(platform, adapter)); }
+  readRaw(platform: string, adapter: string): string {
     const row = this.db.prepare("SELECT * FROM credentials WHERE platform=? AND adapter IN (?, '') ORDER BY (adapter = ?) DESC LIMIT 1")
       .get(platform, adapter, adapter) as Row | undefined;
     if (!row?.enabled || !this.key) throw new ApiError(503, 'credentials', 'Managed Cookie is unavailable');
@@ -45,7 +46,9 @@ export class CredentialStore {
       const decipher = createDecipheriv('aes-256-gcm', this.key, sealed.subarray(0, 12));
       decipher.setAAD(Buffer.from(JSON.stringify([row.platform, row.adapter])));
       decipher.setAuthTag(sealed.subarray(12, 28));
-      return cookieMap(JSON.parse(Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]).toString('utf8')));
+      const value = JSON.parse(Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]).toString('utf8'));
+      if (value?.version === 2 && typeof value.credential === 'string') return value.credential;
+      return Object.entries(cookieMap(value)).map(([key, val]) => key + '=' + val).join('; ');
     } catch {
       throw new ApiError(503, 'credentials', 'Managed Cookie could not be decrypted');
     }

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { musicRouter } from './modules/music/routes';
+import { MusicEngineClient } from './modules/music/engine-client';
 import { CredentialStore } from './modules/platform-credentials/store';
 import { requestLogger } from './modules/observability/log';
 import { createMusicAdminRoutes } from './api/admin/music-routes';
@@ -97,9 +98,10 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
   app.use('/api/v1/visits', requestRateLimit(60, 60_000));
   app.use('/api/v1/admin', operationAuditMiddleware(services.operationLogs));
   const credentials = new CredentialStore(db, config.cookieKey);
-  app.use('/api/v1/lib', musicRouter());
-  app.use('/api/v1/proxy/lib', musicRouter());
-  app.use('/api/v1/admin', createMusicAdminRoutes(db, credentials));
+  const engine = new MusicEngineClient(config);
+  app.use('/api/v1/lib', musicRouter(engine));
+  app.use('/api/v1/proxy/lib', musicRouter(engine, credentials));
+  app.use('/api/v1/admin', createMusicAdminRoutes(db, credentials, engine, config.musicAdminToken));
   app.use('/api/v1/admin', createAdminRoutes(
     services.systemConfig, services.configs,
     services.siteSettings, services.requestLogs, services.files, services.menus, services.dashboard, services.visits,

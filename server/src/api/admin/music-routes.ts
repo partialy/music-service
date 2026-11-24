@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { ApiError, respond } from '../types';
 import type { CredentialStore } from '../../modules/platform-credentials/store';
 import { isPlatform } from '../../modules/music/platforms';
+import type { MusicEngineClient } from '../../modules/music/engine-client';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 
 const filters = z.object({
   from: z.coerce.number().int().nonnegative().optional(),
@@ -15,7 +17,7 @@ const filters = z.object({
   offset: z.coerce.number().int().nonnegative().default(0),
 });
 
-export function createMusicAdminRoutes(db: Database.Database, credentials: CredentialStore) {
+export function createMusicAdminRoutes(db: Database.Database, credentials: CredentialStore, engine: MusicEngineClient, adminToken?: string) {
   const router = express.Router();
   router.get('/credentials', (_req, res) => respond(res, 200, 'success', 'OK', credentials.list()));
   router.put('/credentials/:platform', (req, res) => {
@@ -31,9 +33,55 @@ export function createMusicAdminRoutes(db: Database.Database, credentials: Crede
     credentials.disable(platform, adapter);
     respond(res, 200, 'success', 'OK', null);
   });
-  router.post('/credentials/:platform/test', (req, _res) => {
-    credentialTarget(req.params.platform, req.query.adapter);
-    throw new ApiError(503, 'server', 'Music engine is not connected');
+
+  router.get('/music/engine', async (_req, res) => {
+    try { respond(res, 200, 'success', 'OK', { available: true, ...(await engine.health() as object) }); }
+    catch { respond(res, 200, 'success', 'OK', { available: false }); }
+  });
+  router.post('/credentials/:platform/test', async (req, res) => {
+    const { platform, adapter } = credentialTarget(req.params.platform, req.query.adapter);
+    if (adapter === 'kg') throw new ApiError(501, 'input', 'Legacy adapter is retired');
+    const credential = credentials.readRaw(platform, adapter || 'lib');
+    await engine.invoke(platform, 'song.search', { keyword: 'music' }, credential);
+    respond(res, 200, 'success', 'Upstream reachable', null);
+  });
+  const sessions = new Map<string, { platform: string; key: string; loginType: string; expires: number; checking?: boolean }>();
+  function guard(req: express.Request) {
+    const provided = req.get('X-Music-Admin-Token') ?? '';
+    if (!adminToken || Buffer.byteLength(provided) !== Buffer.byteLength(adminToken) ||
+      !timingSafeEqual(Buffer.from(provided), Buffer.from(adminToken))) throw new ApiError(403, 'input', 'Music admin token required');
+  }
+  router.post('/music/login/create', async (req, res) => {
+    guard(req);
+    const { platform } = credentialTarget(req.body?.platform, 'lib');
+    const loginType = req.body?.loginType ?? '';
+    if (typeof loginType !== 'string' || !['', 'qq', 'wx'].includes(loginType)) throw new ApiError(400, 'input', 'Invalid login type');
+    for (const [id, session] of sessions) if (session.expires <= Date.now()) sessions.delete(id);
+    if (sessions.size >= 64) throw new ApiError(503, 'server', 'Too many login sessions');
+    const data = JSON.parse(await engine.invoke(platform, 'login.create', { loginType }));
+    if (typeof data?.key !== 'string' || !data.key) throw new ApiError(502, 'upstream', 'Invalid login session');
+    const id = randomUUID();
+    sessions.set(id, { platform, key: data.key, loginType, expires: Date.now() + 5 * 60_000 });
+    const { key: _key, extra: _extra, ...safe } = data;
+    respond(res, 200, 'success', 'OK', { ...safe, sessionId: id });
+  });
+  router.post('/music/login/check', async (req, res) => {
+    guard(req);
+    const id = req.body?.sessionId;
+    const session = typeof id === 'string' ? sessions.get(id) : undefined;
+    if (!session || session.expires <= Date.now()) throw new ApiError(400, 'input', 'Login session expired');
+    if (session.checking) throw new ApiError(409, 'input', 'Login check already in progress');
+    session.checking = true;
+    let data;
+    try { data = JSON.parse(await engine.invoke(session.platform, 'login.check', { loginType: session.loginType, key: session.key })); }
+    finally { session.checking = false; }
+    if (data?.status === 'success') {
+      const cookie = typeof data.cookie === 'string' && data.cookie ? data.cookie :
+        Object.entries(data.cookies ?? {}).map(([k, v]) => k + '=' + String(v)).join('; ');
+      credentials.save(session.platform, 'lib', cookie);
+      sessions.delete(id);
+    } else if (['expired', 'failed'].includes(data?.status)) sessions.delete(id);
+    respond(res, 200, 'success', 'OK', { source: data.source, status: data.status });
   });
   router.get(['/music/overview', '/music/errors', '/music/requests'], (req, res) => {
     const parsed = filters.safeParse(req.query);
