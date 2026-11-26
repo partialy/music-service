@@ -102,6 +102,8 @@ chmod 600 .env
 | 变量 | 说明 |
 | --- | --- |
 | MUSIC_SERVICE_BIND | 宿主机绑定地址；默认 127.0.0.1，此处设为服务器的 LAN IP |
+| PORT | Node 监听端口、Docker 映射端口和 Nacos 实例端口，默认 3200 |
+| REG_TO_NACOS | 是否启用 Nacos 服务注册，默认 false。启用前修改 server/nacos-config.json |
 | MUSIC_GO_TOKEN | Go 内部 HTTP 调用密钥，至少 16 字符 |
 | MUSIC_ADMIN_TOKEN | 受保护的音乐管理操作密钥，至少 16 字符，不等于全站 Admin 登录密码 |
 | COOKIE_ENCRYPTION_KEY | Cookie 加密密钥，必须为 64 位十六进制字符 |
@@ -167,19 +169,7 @@ curl -fsS -o /dev/null -w 'WY docs HTTP %{http_code}\n' "$BASE/upstream-docs/wy/
 
 检查标准：主服务 health 返回成功；Go 平台列表包含 13 个音源；KG/KG Lite/WY 引擎状态 available=true；三个热搜接口 HTTP 成功且原生业务状态正常（KG/KG Lite data.status=1、WY data.code=200）；文档入口返回 HTTP 200。最后使用浏览器打开 Admin，检查原版文档的 iframe 能否加载正文。
 
-如果 3200 已被占用，可编辑 compose.yaml 中 music-service 的 ports，将：
-
-```yaml
-- "${MUSIC_SERVICE_BIND:-127.0.0.1}:3200:3200"
-```
-
-改为（例如 13200）：
-
-```yaml
-- "${MUSIC_SERVICE_BIND:-127.0.0.1}:13200:3200"
-```
-
-随后执行 docker compose -p music-service up -d music-service。访问地址使用 13200，容器端口及四个引擎地址保持不变。
+如果 3200 已被占用，可在根目录 `.env` 设置 `PORT=13200`，再执行 `docker compose -p music-service up -d music-service`。对外访问、容器监听和 Nacos 注册均使用 13200。Go、酷狗、酷狗概念版和网易引擎继续使用各自的内部端口。
 
 ## 7. 日常运维
 

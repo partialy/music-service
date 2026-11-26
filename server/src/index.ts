@@ -24,6 +24,7 @@ import { DictionaryRepository } from './repositories/dictionary.repository';
 import { DictionaryService } from './services/dictionary.service';
 import { UploadSettingsService } from './services/upload-settings.service';
 import { ApiDocsService } from './services/api-docs.service';
+import { registerToNacos } from './nacos-registration';
 
 export function buildServices(config: ReturnType<typeof loadConfig>, db: ReturnType<typeof openDatabase>) {
   const configManager = new ConfigManager(new ConfigRepository(db));
@@ -56,10 +57,33 @@ function main(): void {
   };
   prune();
   const timer = setInterval(prune, 3600000).unref();
+  let registration: Promise<Awaited<ReturnType<typeof registerToNacos>> | undefined> | undefined;
+  let stopping = false;
   const server = app.listen(config.port, config.host, () => {
     console.log(`server 已启动，端口 ${config.port}`);
+    if (config.regToNacos && !stopping) {
+      registration = registerToNacos(config.port).catch(error => {
+        console.error('Nacos 注册失败，HTTP 服务继续运行', error);
+        return undefined;
+      });
+    }
   });
-  const stop = () => { clearInterval(timer); server.close(() => db.close()); };
+  const stop = async () => {
+    if (stopping) return;
+    stopping = true;
+    clearInterval(timer);
+    try {
+      await (await registration)?.stop();
+    } catch (error) {
+      console.error('Nacos 注销失败', error);
+    } finally {
+      server.close(() => {
+        db.close();
+        // Nacos SDK 2.6 关闭客户端后仍可能等待当前心跳定时器结束。
+        if (config.regToNacos) process.exit(process.exitCode ?? 0);
+      });
+    }
+  };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
 }

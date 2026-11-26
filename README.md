@@ -14,6 +14,8 @@ NodeBase Server / Admin + 独立原生 Go music-lib 服务。Go 已接入 13 个
 
 独立升级 Go：docker compose up -d --build --no-deps music-go；独立升级 KG：docker compose up -d --build --no-deps music-kg；独立升级 WY：docker compose up -d --build --no-deps music-wy；独立升级 KG Lite：docker compose up -d --build --no-deps music-kg-lite。
 
+Nacos 注册默认关闭。启用前修改 `server/nacos-config.json` 的服务名、Nacos 地址及实例 IP，再设置 `REG_TO_NACOS=true`。注册端口、容器监听端口和宿主机映射端口均使用 `PORT`，默认 3200。通过 ZeroTier 部署时，实例 `ip` 和 `MUSIC_SERVICE_BIND` 填写网关可访问的宿主机 ZeroTier 地址。
+
 ## 本地开发
 Go 1.25+、Node 22+。分别启动：
 - 在 music-engine 目录执行 `bash prepare-upstream.sh`，再设置 MUSIC_GO_TOKEN 并执行 `go run .`（默认 127.0.0.1:3201）。Windows 可用 Git Bash 准备 Go 依赖。

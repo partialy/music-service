@@ -21,6 +21,7 @@ const envSchema = z.object({
   COOKIE_ENCRYPTION_KEY: z.string().regex(/^[a-fA-F0-9]{64}$/).optional(),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3200),
+  REG_TO_NACOS: z.stringbool({ truthy: ['true', '1'], falsy: ['false', '0'] }).default(false),
   SQLITE_PATH: z.string().min(1).optional(),
   ADMIN_ORIGIN: z.url().default('http://127.0.0.1:5200'),
   TRUSTED_PROXIES: z.string().default(''),
@@ -44,6 +45,7 @@ export type AppConfig = {
   cookieKey?: string;
   nodeEnv: 'development' | 'production' | 'test';
   port: number;
+  regToNacos: boolean;
   sqlitePath: string;
   adminOrigin: string;
   trustedProxies: string;
@@ -74,6 +76,7 @@ export function loadConfig(env = process.env): AppConfig {
     cookieKey: parsed.data.COOKIE_ENCRYPTION_KEY,
     nodeEnv: parsed.data.NODE_ENV,
     port: parsed.data.PORT,
+    regToNacos: parsed.data.REG_TO_NACOS,
     sqlitePath: path.resolve(parsed.data.SQLITE_PATH ?? path.join(parsed.data.DATA_DIR, 'music-service.db')),
     adminOrigin: parsed.data.ADMIN_ORIGIN.replace(/\/$/, ''),
     trustedProxies: parsed.data.TRUSTED_PROXIES.trim(),

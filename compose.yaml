@@ -5,8 +5,10 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "${MUSIC_SERVICE_BIND:-127.0.0.1}:3200:3200"
+      - "${MUSIC_SERVICE_BIND:-127.0.0.1}:${PORT:-3200}:${PORT:-3200}"
     environment:
+      PORT: ${PORT:-3200}
+      REG_TO_NACOS: ${REG_TO_NACOS:-false}
       MUSIC_WY_URL: http://music-wy:3203
       MUSIC_WY_TIMEOUT_MS: ${MUSIC_WY_TIMEOUT_MS:-30000}
       MUSIC_KG_LITE_URL: http://music-kg-lite:3204

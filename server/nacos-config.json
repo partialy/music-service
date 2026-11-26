@@ -1,0 +1,10 @@
+{
+  "serverList": "nacos-ali.partialy.cn:80",
+  "namespace": "public",
+  "serviceConfig": {
+    "serviceName": "proxy-service",
+    "groupName": "DEFAULT_GROUP",
+    "ip": "127.0.0.1",
+    "port": 38000
+  }
+}

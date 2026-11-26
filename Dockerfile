@@ -12,6 +12,8 @@ WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3200 DATA_DIR=/app/data
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/server/node_modules ./server/node_modules
+COPY --from=build /app/server/nacos-sdk ./server/nacos-sdk
+COPY --from=build /app/server/nacos-config.json ./server/nacos-config.json
 COPY --from=build /app/server/migrations ./server/migrations
 COPY --from=build /app/server/api-docs ./server/api-docs
 COPY --from=build /app/admin/dist ./admin/dist

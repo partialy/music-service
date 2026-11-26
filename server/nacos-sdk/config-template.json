@@ -1,0 +1,10 @@
+{
+  "serverList": "nacos-ali.partialy.cn:80",
+  "namespace": "public",
+  "serviceConfig": {
+    "serviceName": "kg-service",
+    "groupName": "DEFAULT_GROUP",
+    "ip": "kapi.yixivip.top",
+    "port": 443
+  }
+}
