@@ -1,0 +1,192 @@
+diff --git a/jamendo/song.go b/jamendo/song.go
+index 5dfeb76..e4b7cce 100644
+--- a/jamendo/song.go
++++ b/jamendo/song.go
+@@ -13,7 +13,11 @@ func Search(keyword string) ([]model.Song, error) { return defaultJamendo.Search
+ func Parse(link string) (*model.Song, error) { return defaultJamendo.Parse(link) }
+
+ func (j *Jamendo) Search(keyword string) ([]model.Song, error) {
+-	body, err := j.searchByType(keyword, "track")
++	return j.SearchPage(keyword, 1, 20)
++}
++
++func (j *Jamendo) SearchPage(keyword string, page, limit int) ([]model.Song, error) {
++	body, err := j.searchPageByType(keyword, "track", page, limit)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+diff --git a/joox/song.go b/joox/song.go
+index 329e38f..1844ba2 100644
+--- a/joox/song.go
++++ b/joox/song.go
+@@ -17,9 +17,18 @@ func Parse(link string) (*model.Song, error) { return defaultJoox.Parse(link) }
+
+ // Search 搜索歌曲
+ func (j *Joox) Search(keyword string) ([]model.Song, error) {
++	return j.searchSongs(keyword)
++}
++
++func (j *Joox) SearchPage(keyword string, page, limit int) ([]model.Song, error) {
++	items, err := j.searchSongs(keyword)
++	return sliceSearchPage(items, page, limit), err
++}
++
++func (j *Joox) searchSongs(keyword string) ([]model.Song, error) {
+ 	params := url.Values{}
+-	params.Set("country", "sg")
+-	params.Set("lang", "zh_cn")
++	params.Set("country", firstNonEmpty(j.searchCountry, "sg"))
++	params.Set("lang", firstNonEmpty(j.searchLanguage, "zh_cn"))
+ 	params.Set("keyword", keyword)
+ 	apiURL := "https://cache.api.joox.com/openjoox/v3/search?" + params.Encode()
+
+diff --git a/jamendo/album.go b/jamendo/album.go
+index aea6588..a4de38f 100644
+--- a/jamendo/album.go
++++ b/jamendo/album.go
+@@ -20,7 +20,11 @@ func ParseAlbum(link string) (*model.Playlist, []model.Song, error) {
+ }
+
+ func (j *Jamendo) SearchAlbum(keyword string) ([]model.Playlist, error) {
+-	body, err := j.searchByType(keyword, "album")
++	return j.SearchAlbumPage(keyword, 1, 20)
++}
++
++func (j *Jamendo) SearchAlbumPage(keyword string, page, limit int) ([]model.Playlist, error) {
++	body, err := j.searchPageByType(keyword, "album", page, limit)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -55,10 +59,6 @@ func (j *Jamendo) SearchAlbum(keyword string) ([]model.Playlist, error) {
+ 		})
+ 	}
+
+-	if len(albums) == 0 {
+-		return nil, errors.New("no albums found")
+-	}
+-
+ 	return albums, nil
+ }
+
+diff --git a/joox/album.go b/joox/album.go
+index b37e265..e7d4a05 100644
+--- a/joox/album.go
++++ b/joox/album.go
+@@ -23,9 +23,18 @@ func ParseAlbum(link string) (*model.Playlist, []model.Song, error) {
+
+ // SearchPlaylist 搜索歌单
+ func (j *Joox) SearchAlbum(keyword string) ([]model.Playlist, error) {
++	return j.searchAlbum(keyword)
++}
++
++func (j *Joox) SearchAlbumPage(keyword string, page, limit int) ([]model.Playlist, error) {
++	items, err := j.searchAlbum(keyword)
++	return sliceSearchPage(items, page, limit), err
++}
++
++func (j *Joox) searchAlbum(keyword string) ([]model.Playlist, error) {
+ 	params := url.Values{}
+-	params.Set("country", "sg")
+-	params.Set("lang", "zh_cn")
++	params.Set("country", firstNonEmpty(j.searchCountry, "sg"))
++	params.Set("lang", firstNonEmpty(j.searchLanguage, "zh_cn"))
+ 	params.Set("keyword", keyword)
+ 	apiURL := "https://cache.api.joox.com/openjoox/v3/search?" + params.Encode()
+
+@@ -94,10 +103,6 @@ func (j *Joox) SearchAlbum(keyword string) ([]model.Playlist, error) {
+ 		}
+ 	}
+
+-	if len(albums) == 0 {
+-		return nil, errors.New("no albums found")
+-	}
+-
+ 	return albums, nil
+ }
+
+diff --git a/jamendo/playlist.go b/jamendo/playlist.go
+index ffcbb6e..e8c2de1 100644
+--- a/jamendo/playlist.go
++++ b/jamendo/playlist.go
+@@ -39,7 +39,11 @@ func (j *Jamendo) GetCategoryPlaylists(categoryID string, page, limit int) ([]mo
+ }
+
+ func (j *Jamendo) SearchPlaylist(keyword string) ([]model.Playlist, error) {
+-	body, err := j.searchByType(keyword, "playlist")
++	return j.SearchPlaylistPage(keyword, 1, 20)
++}
++
++func (j *Jamendo) SearchPlaylistPage(keyword string, page, limit int) ([]model.Playlist, error) {
++	body, err := j.searchPageByType(keyword, "playlist", page, limit)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+diff --git a/joox/playlist.go b/joox/playlist.go
+index 8836271..272a642 100644
+--- a/joox/playlist.go
++++ b/joox/playlist.go
+@@ -150,9 +150,18 @@ func (j *Joox) GetCategoryPlaylists(categoryID string, page, limit int) ([]model
+ }
+
+ func (j *Joox) SearchPlaylist(keyword string) ([]model.Playlist, error) {
++	return j.searchPlaylist(keyword)
++}
++
++func (j *Joox) SearchPlaylistPage(keyword string, page, limit int) ([]model.Playlist, error) {
++	items, err := j.searchPlaylist(keyword)
++	return sliceSearchPage(items, page, limit), err
++}
++
++func (j *Joox) searchPlaylist(keyword string) ([]model.Playlist, error) {
+ 	params := url.Values{}
+-	params.Set("country", "sg")
+-	params.Set("lang", "zh_cn")
++	params.Set("country", firstNonEmpty(j.searchCountry, "sg"))
++	params.Set("lang", firstNonEmpty(j.searchLanguage, "zh_cn"))
+ 	params.Set("keyword", keyword)
+ 	apiURL := "https://cache.api.joox.com/openjoox/v3/search?" + params.Encode()
+
+diff --git a/jamendo/jamendo.go b/jamendo/jamendo.go
+index a1b0c75..9d8e575 100644
+--- a/jamendo/jamendo.go
++++ b/jamendo/jamendo.go
+@@ -461,10 +461,15 @@ func (j *Jamendo) getArtistNameByID(id int) (string, error) {
+ }
+
+ func (j *Jamendo) searchByType(keyword, searchType string) ([]byte, error) {
++	return j.searchPageByType(keyword, searchType, 1, 20)
++}
++
++func (j *Jamendo) searchPageByType(keyword, searchType string, page, limit int) ([]byte, error) {
+ 	params := url.Values{}
+ 	params.Set("query", keyword)
+ 	params.Set("type", searchType)
+-	params.Set("limit", "20")
++	params.Set("limit", strconv.Itoa(limit))
++	params.Set("offset", strconv.Itoa((page-1)*limit))
+ 	params.Set("identities", "www")
+
+ 	return j.apiGet(SearchAPI+"?"+params.Encode(), SearchApiPath)
+diff --git a/joox/joox.go b/joox/joox.go
+index 8e523fc..8af5a84 100644
+--- a/joox/joox.go
++++ b/joox/joox.go
+@@ -20,6 +20,18 @@ const (
+
+ type Joox struct {
+ 	cookie string
++	searchCountry string
++	searchLanguage string
++}
++
++// WithSearchLocale 返回用于本次搜索的副本。
++func (j *Joox) WithSearchLocale(country, language string) *Joox {
++	return &Joox{cookie: j.cookie, searchCountry: country, searchLanguage: language}
++}
++
++func sliceSearchPage[T any](items []T, page, limit int) []T {
++	start := min((page-1)*limit, len(items))
++	return items[start:min(start+limit, len(items))]
+ }
+
+ func New(cookie string) *Joox {

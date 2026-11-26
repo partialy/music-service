@@ -4,12 +4,36 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
+
+	"github.com/guohuiyuan/music-lib/apple"
+	"github.com/guohuiyuan/music-lib/bilibili"
+	"github.com/guohuiyuan/music-lib/fivesing"
+	"github.com/guohuiyuan/music-lib/jamendo"
+	"github.com/guohuiyuan/music-lib/joox"
+	"github.com/guohuiyuan/music-lib/kuwo"
+	"github.com/guohuiyuan/music-lib/migu"
 	"github.com/guohuiyuan/music-lib/model"
 	"github.com/guohuiyuan/music-lib/provider"
+	"github.com/guohuiyuan/music-lib/qianqian"
 	"github.com/guohuiyuan/music-lib/qq"
-	"net/url"
-	"strings"
+	"github.com/guohuiyuan/music-lib/soda"
+	"github.com/guohuiyuan/music-lib/spotify"
 )
+
+type pagedSongSearcher interface {
+	SearchPage(keyword string, page, limit int) ([]model.Song, error)
+}
+
+type pagedAlbumSearcher interface {
+	SearchAlbumPage(keyword string, page, limit int) ([]model.Playlist, error)
+}
+
+type pagedPlaylistSearcher interface {
+	SearchPlaylistPage(keyword string, page, limit int) ([]model.Playlist, error)
+}
 
 type params struct {
 	Keyword    string      `json:"keyword"`
@@ -18,11 +42,17 @@ type params struct {
 	Song       *model.Song `json:"song"`
 	Quality    string      `json:"quality"`
 	CategoryID string      `json:"categoryId"`
-	Page       int         `json:"page"`
-	Limit      int         `json:"limit"`
+	Page       *int        `json:"page"`
+	Limit      *int        `json:"limit"`
 	Key        string      `json:"key"`
 	LoginType  string      `json:"loginType"`
+	Country    string      `json:"country"`
+	Lang       string      `json:"lang"`
 }
+
+var jooxCountryPattern = regexp.MustCompile(`^[a-z]{2}$`)
+var jooxLangPattern = regexp.MustCompile(`^[a-z]{2}(?:_[a-z]{2})?$`)
+
 type apiError struct {
 	status        int
 	kind, message string
@@ -69,6 +99,14 @@ func run(e *entry, p provider.MusicProvider, action string, raw json.RawMessage)
 		if strings.TrimSpace(v.Keyword) == "" || len(v.Keyword) > 512 {
 			return nil, bad("keyword required")
 		}
+		if j, ok := p.(*joox.Joox); ok {
+			country := strings.ToLower(strings.TrimSpace(v.Country))
+			lang := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(v.Lang)), "-", "_")
+			if (country != "" && !jooxCountryPattern.MatchString(country)) || (lang != "" && !jooxLangPattern.MatchString(lang)) {
+				return nil, bad("Invalid JOOX country or lang")
+			}
+			p = j.WithSearchLocale(country, lang)
+		}
 	case "song.parse", "album.parse", "playlist.parse":
 		if err := validateLink(e.Source, v.Link); err != nil {
 			return nil, err
@@ -90,17 +128,35 @@ func run(e *entry, p provider.MusicProvider, action string, raw json.RawMessage)
 			return nil, bad("key required")
 		}
 	}
-	if v.Page == 0 {
-		v.Page = 1
+	page, limit := 1, 20
+	songs, pagedSongs := p.(pagedSongSearcher)
+	albums, pagedAlbums := p.(pagedAlbumSearcher)
+	playlists, pagedPlaylists := p.(pagedPlaylistSearcher)
+	pagedSearch := (action == "song.search" && pagedSongs) ||
+		(action == "album.search" && pagedAlbums) || (action == "playlist.search" && pagedPlaylists)
+	if pagedSearch {
+		limit = 10
 	}
-	if v.Limit == 0 {
-		v.Limit = 20
+	if v.Page != nil && (*v.Page != 0 || pagedSearch) {
+		page = *v.Page
 	}
-	if v.Page < 1 || v.Page > 10000 || v.Limit < 1 || v.Limit > 200 {
+	if v.Limit != nil && (*v.Limit != 0 || pagedSearch) {
+		limit = *v.Limit
+	}
+	if page < 1 || page > 10000 || limit < 1 || limit > 200 {
 		return nil, bad("Invalid page or limit")
+	}
+	if pagedSearch && e.Source == "apple" && limit > 25 {
+		return nil, bad("Apple Music search limit must be 1–25")
+	}
+	if pagedSearch && e.Source == "spotify" && (limit > 10 || (page-1)*limit > 1000) {
+		return nil, bad("Spotify search limit must be 1–10 and offset at most 1000")
 	}
 	switch action {
 	case "song.search":
+		if pagedSongs {
+			return songs.SearchPage(v.Keyword, page, limit)
+		}
 		return p.Search(v.Keyword)
 	case "song.parse":
 		return p.Parse(v.Link)
@@ -114,6 +170,30 @@ func run(e *entry, p provider.MusicProvider, action string, raw json.RawMessage)
 			return nil, unsupported()
 		}
 		if action == "song.quality" {
+			switch e.Source {
+			case "kuwo":
+				return kuwo.ListQualityOptions(), nil
+			case "soda":
+				return soda.ListQualityOptions(), nil
+			case "migu":
+				return migu.ListQualityOptions(), nil
+			case "qq":
+				return qq.ListQualityOptions(), nil
+			case "qianqian":
+				return qianqian.ListQualityOptions(), nil
+			case "fivesing":
+				return fivesing.ListQualityOptions(), nil
+			case "bilibili":
+				return bilibili.ListQualityOptions(), nil
+			case "jamendo":
+				return jamendo.ListQualityOptions(), nil
+			case "joox":
+				return joox.ListQualityOptions(), nil
+			case "apple":
+				return apple.ListQualityOptions(), nil
+			case "spotify":
+				return spotify.ListQualityOptions(), nil
+			}
 			return a.AvailableQualityOptions()
 		}
 		if _, ok := model.NormalizeAudioQuality(v.Quality); !ok {
@@ -127,6 +207,9 @@ func run(e *entry, p provider.MusicProvider, action string, raw json.RawMessage)
 		}
 		switch action {
 		case "album.search":
+			if pagedAlbums {
+				return albums.SearchAlbumPage(v.Keyword, page, limit)
+			}
 			return a.SearchAlbum(v.Keyword)
 		case "album.tracks":
 			return a.GetAlbumSongs(v.ID)
@@ -140,6 +223,9 @@ func run(e *entry, p provider.MusicProvider, action string, raw json.RawMessage)
 		}
 		switch action {
 		case "playlist.search":
+			if pagedPlaylists {
+				return playlists.SearchPlaylistPage(v.Keyword, page, limit)
+			}
 			return a.SearchPlaylist(v.Keyword)
 		case "playlist.tracks":
 			return a.GetPlaylistSongs(v.ID)
@@ -160,7 +246,7 @@ func run(e *entry, p provider.MusicProvider, action string, raw json.RawMessage)
 		if action == "playlist.categories" {
 			return a.GetPlaylistCategories()
 		}
-		return a.GetCategoryPlaylists(v.CategoryID, v.Page, v.Limit)
+		return a.GetCategoryPlaylists(v.CategoryID, page, limit)
 	case "ranking.list", "ranking.tracks":
 		a, ok := p.(provider.TopListProvider)
 		if !ok {
@@ -175,13 +261,13 @@ func run(e *entry, p provider.MusicProvider, action string, raw json.RawMessage)
 		if !ok {
 			return nil, unsupported()
 		}
-		return a.GetHotSongs(v.Limit)
+		return a.GetHotSongs(limit)
 	case "playlist.user":
 		a, ok := p.(provider.UserPlaylistProvider)
 		if !ok {
 			return nil, unsupported()
 		}
-		return a.GetUserPlaylists(v.Page, v.Limit)
+		return a.GetUserPlaylists(page, limit)
 	case "account.vip":
 		a, ok := p.(interface{ IsVipAccount() (bool, error) })
 		if !ok {

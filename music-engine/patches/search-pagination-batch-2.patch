@@ -1,0 +1,437 @@
+diff --git a/qq/song.go b/qq/song.go
+index 762f09b..04ee5f5 100644
+--- a/qq/song.go
++++ b/qq/song.go
+@@ -18,12 +18,16 @@ func Parse(link string) (*model.Song, error) { return defaultQQ.Parse(link) }
+
+ // Search 搜索歌曲。
+ func (q *QQ) Search(keyword string) ([]model.Song, error) {
++	return q.SearchPage(keyword, 1, 10)
++}
++
++func (q *QQ) SearchPage(keyword string, page, limit int) ([]model.Song, error) {
+ 	params := url.Values{}
+ 	params.Set("w", keyword)
+ 	params.Set("format", "json")
+-	params.Set("p", "1")
+-	params.Set("n", "10")
+-	apiURL := "http://c.y.qq.com/soso/fcgi-bin/search_for_qq_cp?" + params.Encode()
++	params.Set("p", strconv.Itoa(page))
++	params.Set("n", strconv.Itoa(limit))
++	apiURL := "https://c.y.qq.com/soso/fcgi-bin/search_for_qq_cp?" + params.Encode()
+
+ 	body, err := utils.Get(apiURL,
+ 		utils.WithHeader("User-Agent", UserAgent),
+@@ -69,6 +73,9 @@ func (q *QQ) Search(keyword string) ([]model.Song, error) {
+
+ 	var songs []model.Song
+ 	for _, item := range resp.Data.Song.List {
++		if mid := strings.TrimSpace(item.SongMID); mid == "" || mid == "0" {
++			continue
++		}
+ 		// 非 VIP 账号隐藏 VIP 专属歌曲。
+ 		if !isVip && item.Pay.PayPlay == 1 {
+ 			continue
+diff --git a/qq/album.go b/qq/album.go
+index a984c1c..835d921 100644
+--- a/qq/album.go
++++ b/qq/album.go
+@@ -26,13 +26,17 @@ func ParseAlbum(link string) (*model.Playlist, []model.Song, error) {
+
+ // SearchAlbum 搜索专辑。
+ func (q *QQ) SearchAlbum(keyword string) ([]model.Playlist, error) {
++	return q.SearchAlbumPage(keyword, 1, 10)
++}
++
++func (q *QQ) SearchAlbumPage(keyword string, page, limit int) ([]model.Playlist, error) {
+ 	params := url.Values{}
+ 	params.Set("format", "json")
+-	params.Set("p", "1")
+-	params.Set("n", "10")
++	params.Set("p", strconv.Itoa(page))
++	params.Set("n", strconv.Itoa(limit))
+ 	params.Set("w", keyword)
+ 	params.Set("t", "8")
+-	apiURL := "http://c.y.qq.com/soso/fcgi-bin/search_for_qq_cp?" + params.Encode()
++	apiURL := "https://c.y.qq.com/soso/fcgi-bin/search_for_qq_cp?" + params.Encode()
+
+ 	body, err := utils.Get(apiURL,
+ 		utils.WithHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"),
+@@ -85,10 +89,6 @@ func (q *QQ) SearchAlbum(keyword string) ([]model.Playlist, error) {
+ 		})
+ 	}
+
+-	if len(albums) == 0 {
+-		return nil, errors.New("no albums found")
+-	}
+-
+ 	return albums, nil
+ }
+
+diff --git a/migu/song.go b/migu/song.go
+index 9be2445..40e9ff7 100644
+--- a/migu/song.go
++++ b/migu/song.go
+@@ -7,6 +7,8 @@ import (
+ 	"github.com/guohuiyuan/music-lib/model"
+ 	"github.com/guohuiyuan/music-lib/utils"
+ 	"net/url"
++	"strconv"
++	"slices"
+ 	"regexp"
+ )
+
+@@ -16,12 +18,22 @@ func Parse(link string) (*model.Song, error) { return defaultMigu.Parse(link) }
+
+ // Search 搜索歌曲
+ func (m *Migu) Search(keyword string) ([]model.Song, error) {
++	return m.SearchPage(keyword, 1, 10)
++}
++
++func (m *Migu) SearchPage(keyword string, page, limit int) ([]model.Song, error) {
++	return miguSearchPage(page, limit, func(item model.Song) bool { return item.ID != "" }, func(upstreamPage, upstreamLimit int) ([]model.Song, error) {
++		return m.searchSongs(keyword, upstreamPage, upstreamLimit)
++	})
++}
++
++func (m *Migu) searchSongs(keyword string, page, limit int) ([]model.Song, error) {
+ 	params := url.Values{}
+ 	params.Set("ua", "Android_migu")
+ 	params.Set("version", "5.0.1")
+ 	params.Set("text", keyword)
+-	params.Set("pageNo", "1")
+-	params.Set("pageSize", "10")
++	params.Set("pageNo", strconv.Itoa(page))
++	params.Set("pageSize", strconv.Itoa(limit))
+ 	params.Set("searchSwitch", `{"song":1,"album":0,"singer":0,"tagSong":0,"mvSong":0,"songlist":0,"bestShow":1}`)
+
+ 	apiURL := "http://pd.musicapp.migu.cn/MIGUM2.0/v1.0/content/search_all.do?" + params.Encode()
+@@ -48,13 +60,38 @@ func (m *Migu) Search(keyword string) ([]model.Song, error) {
+ 	var songs []model.Song
+ 	for _, item := range resp.SongResultData.Result {
+ 		song := m.convertItemToSong(item)
+-		if song != nil {
+-			songs = append(songs, *song)
++		if song == nil {
++			song = &model.Song{}
+ 		}
++		songs = append(songs, *song)
+ 	}
+ 	return songs, nil
+ }
+
++func miguSearchPage[T any](page, limit int, valid func(T) bool, fetch func(int, int) ([]T, error)) ([]T, error) {
++	// search_all.do uses 20 items per upstream page regardless of pageSize.
++	const upstreamLimit = 20
++	offset := (page - 1) * limit
++	upstreamPage, skip := offset/upstreamLimit+1, offset%upstreamLimit
++	var items []T
++	for len(items) < limit {
++		batch, err := fetch(upstreamPage, upstreamLimit)
++		if err != nil {
++			return nil, err
++		}
++		if skip >= len(batch) {
++			break
++		}
++		items = append(items, batch[skip:min(len(batch), skip+limit-len(items))]...)
++		if len(batch) < upstreamLimit {
++			break
++		}
++		upstreamPage++
++		skip = 0
++	}
++	return slices.DeleteFunc(items, func(item T) bool { return !valid(item) }), nil
++}
++
+ func (m *Migu) Parse(link string) (*model.Song, error) {
+ 	// 1. 提取 ContentID
+ 	// 支持格式: https://music.migu.cn/v3/music/song/60054701934
+diff --git a/migu/album.go b/migu/album.go
+index efd775b..b503749 100644
+--- a/migu/album.go
++++ b/migu/album.go
+@@ -7,6 +7,7 @@ import (
+ 	"github.com/guohuiyuan/music-lib/model"
+ 	"github.com/guohuiyuan/music-lib/utils"
+ 	"net/url"
++	"strconv"
+ 	"regexp"
+ 	"strings"
+ )
+@@ -24,12 +25,22 @@ func ParseAlbum(link string) (*model.Playlist, []model.Song, error) {
+ // SearchPlaylist 搜索歌单
+ // SearchAlbum 鎼滅储涓撹緫
+ func (m *Migu) SearchAlbum(keyword string) ([]model.Playlist, error) {
++	return m.SearchAlbumPage(keyword, 1, 10)
++}
++
++func (m *Migu) SearchAlbumPage(keyword string, page, limit int) ([]model.Playlist, error) {
++	return miguSearchPage(page, limit, func(item model.Playlist) bool { return item.ID != "" }, func(upstreamPage, upstreamLimit int) ([]model.Playlist, error) {
++		return m.searchAlbums(keyword, upstreamPage, upstreamLimit)
++	})
++}
++
++func (m *Migu) searchAlbums(keyword string, page, limit int) ([]model.Playlist, error) {
+ 	params := url.Values{}
+ 	params.Set("ua", "Android_migu")
+ 	params.Set("version", "5.0.1")
+ 	params.Set("text", keyword)
+-	params.Set("pageNo", "1")
+-	params.Set("pageSize", "10")
++	params.Set("pageNo", strconv.Itoa(page))
++	params.Set("pageSize", strconv.Itoa(limit))
+ 	params.Set("searchSwitch", `{"song":0,"album":1,"singer":0,"tagSong":0,"mvSong":0,"songlist":0,"bestShow":1}`)
+
+ 	apiURL := "http://pd.musicapp.migu.cn/MIGUM2.0/v1.0/content/search_all.do?" + params.Encode()
+@@ -65,6 +76,7 @@ func (m *Migu) SearchAlbum(keyword string) ([]model.Playlist, error) {
+ 	for _, item := range resp.AlbumResultData.Result {
+ 		albumID := strings.TrimSpace(item.ID)
+ 		if albumID == "" {
++			albums = append(albums, model.Playlist{})
+ 			continue
+ 		}
+
+@@ -90,10 +102,6 @@ func (m *Migu) SearchAlbum(keyword string) ([]model.Playlist, error) {
+ 		})
+ 	}
+
+-	if len(albums) == 0 {
+-		return nil, errors.New("no albums found")
+-	}
+-
+ 	return albums, nil
+ }
+
+diff --git a/qq/playlist.go b/qq/playlist.go
+index a699ebb..f50053a 100644
+--- a/qq/playlist.go
++++ b/qq/playlist.go
+@@ -210,15 +210,19 @@ func (q *QQ) GetCategoryPlaylists(categoryID string, page, limit int) ([]model.P
+
+ // SearchPlaylist 搜索歌单。
+ func (q *QQ) SearchPlaylist(keyword string) ([]model.Playlist, error) {
++	return q.SearchPlaylistPage(keyword, 1, 20)
++}
++
++func (q *QQ) SearchPlaylistPage(keyword string, page, limit int) ([]model.Playlist, error) {
+ 	params := url.Values{}
+ 	params.Set("query", keyword)
+-	params.Set("page_no", "0")
+-	params.Set("num_per_page", "20")
++	params.Set("page_no", strconv.Itoa(page-1))
++	params.Set("num_per_page", strconv.Itoa(limit))
+ 	params.Set("format", "json")
+ 	params.Set("remoteplace", "txt.yqq.playlist")
+ 	params.Set("flag_qc", "0")
+
+-	apiURL := "http://c.y.qq.com/soso/fcgi-bin/client_music_search_songlist?" + params.Encode()
++	apiURL := "https://c.y.qq.com/soso/fcgi-bin/client_music_search_songlist?" + params.Encode()
+
+ 	body, err := utils.Get(apiURL,
+ 		utils.WithHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36"),
+@@ -280,10 +284,6 @@ func (q *QQ) SearchPlaylist(keyword string) ([]model.Playlist, error) {
+ 		})
+ 	}
+
+-	if len(playlists) == 0 {
+-		return nil, errors.New("no playlists found")
+-	}
+-
+ 	return playlists, nil
+ }
+
+diff --git a/migu/playlist.go b/migu/playlist.go
+index bf2a948..d88829a 100644
+--- a/migu/playlist.go
++++ b/migu/playlist.go
+@@ -104,10 +104,20 @@ var miguPlaylistCategoryKeywords = []struct {
+ }
+
+ func (m *Migu) SearchPlaylist(keyword string) ([]model.Playlist, error) {
+-	return m.searchPlaylists(keyword, 1, 10)
++	return m.SearchPlaylistPage(keyword, 1, 10)
++}
++
++func (m *Migu) SearchPlaylistPage(keyword string, page, limit int) ([]model.Playlist, error) {
++	return miguSearchPage(page, limit, func(item model.Playlist) bool { return item.ID != "" }, func(upstreamPage, upstreamLimit int) ([]model.Playlist, error) {
++		return m.searchPlaylistSlots(keyword, upstreamPage, upstreamLimit, true)
++	})
+ }
+
+ func (m *Migu) searchPlaylists(keyword string, page, limit int) ([]model.Playlist, error) {
++	return m.searchPlaylistSlots(keyword, page, limit, false)
++}
++
++func (m *Migu) searchPlaylistSlots(keyword string, page, limit int, preserveSlots bool) ([]model.Playlist, error) {
+ 	params := url.Values{}
+ 	params.Set("ua", "Android_migu")
+ 	params.Set("version", "5.0.1")
+@@ -153,6 +163,9 @@ func (m *Migu) searchPlaylists(keyword string, page, limit int) ([]model.Playlis
+ 		playlistID := strings.TrimSpace(item.ID)
+ 		name := strings.TrimSpace(item.Name)
+ 		if playlistID == "" || name == "" {
++			if preserveSlots {
++				playlists = append(playlists, model.Playlist{})
++			}
+ 			continue
+ 		}
+ 		trackCount, _ := strconv.Atoi(item.MusicNum)
+diff --git a/soda/song.go b/soda/song.go
+index 82b5fa5..6d8d976 100644
+--- a/soda/song.go
++++ b/soda/song.go
+@@ -15,9 +15,19 @@ func Parse(link string) (*model.Song, error) { return defaultSoda.Parse(link) }
+
+ // Search 搜索歌曲 (PC API)
+ func (s *Soda) Search(keyword string) ([]model.Song, error) {
+-	body, err := s.fetchTrackSearch(keyword)
+-	if err != nil {
+-		return nil, err
++	return s.SearchPage(keyword, 1, 20)
++}
++
++func (s *Soda) SearchPage(keyword string, page, limit int) ([]model.Song, error) {
++	body, err := s.fetchTrackSearch(keyword, page, limit)
++	mixed := err != nil
++	if mixed {
++		// 综合搜索的游标包含其他实体，按提取出的歌曲做分页。
++		fallback, fallbackErr := s.fetchPCWebSearch("all", keyword, 1, sodaPCWebSearchPageSize)
++		if fallbackErr != nil || validateSodaSearchBody(fallback) != nil {
++			return nil, err
++		}
++		body = fallback
+ 	}
+
+ 	var resp struct {
+@@ -60,7 +70,11 @@ func (s *Soda) Search(keyword string) ([]model.Song, error) {
+ 			songs = append(songs, sodaBuildSongFromTrack(track))
+ 		}
+ 	}
+-	return songs, nil
++	start := 0
++	if mixed {
++		start = min((page-1)*limit, len(songs))
++	}
++	return songs[start:min(len(songs), start+limit)], nil
+ }
+
+ // Parse 解析链接并获取完整信息
+diff --git a/soda/album.go b/soda/album.go
+index 242bd79..9ae4fec 100644
+--- a/soda/album.go
++++ b/soda/album.go
+@@ -24,12 +24,16 @@ func ParseAlbum(link string) (*model.Playlist, []model.Song, error) {
+
+ // SearchAlbum 搜索专辑 (PC API)
+ func (s *Soda) SearchAlbum(keyword string) ([]model.Playlist, error) {
++	return s.SearchAlbumPage(keyword, 1, 20)
++}
++
++func (s *Soda) SearchAlbumPage(keyword string, page, limit int) ([]model.Playlist, error) {
+ 	keyword = strings.TrimSpace(keyword)
+ 	if keyword == "" {
+ 		return nil, errors.New("soda album search keyword is empty")
+ 	}
+
+-	body, err := s.fetchPCWebSearch("album", keyword)
++	body, err := s.fetchPCWebSearch("album", keyword, page, limit)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -94,7 +98,7 @@ func (s *Soda) SearchAlbum(keyword string) ([]model.Playlist, error) {
+ 		}
+ 	}
+
+-	return albums, nil
++	return albums[:min(len(albums), limit)], nil
+ }
+
+ // GetAlbumSongs 获取专辑所有歌曲
+diff --git a/soda/playlist.go b/soda/playlist.go
+index 842fcfd..f04a4c2 100644
+--- a/soda/playlist.go
++++ b/soda/playlist.go
+@@ -94,16 +94,21 @@ func (s *Soda) GetCategoryPlaylists(categoryID string, page, limit int) ([]model
+ }
+
+ func (s *Soda) SearchPlaylist(keyword string) ([]model.Playlist, error) {
++	return s.SearchPlaylistPage(keyword, 1, 20)
++}
++
++func (s *Soda) SearchPlaylistPage(keyword string, page, limit int) ([]model.Playlist, error) {
+ 	keyword = strings.TrimSpace(keyword)
+ 	if keyword == "" {
+ 		return nil, errors.New("soda playlist search keyword is empty")
+ 	}
+
+-	body, err := s.fetchPCWebPlaylistSearch(keyword)
++	body, err := s.fetchPCWebSearch("playlist", keyword, page, limit)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	return parseSodaPlaylistSearchResponse(body)
++	playlists, err := parseSodaPlaylistSearchResponse(body)
++	return playlists[:min(len(playlists), limit)], err
+ }
+
+ func parseSodaPlaylistSearchResponse(body []byte) ([]model.Playlist, error) {
+diff --git a/soda/search.go b/soda/search.go
+index edf24da..bf8da57 100644
+--- a/soda/search.go
++++ b/soda/search.go
+@@ -77,11 +77,7 @@ func sodaNewSearchID() (string, error) {
+ 	return fmt.Sprintf("%x-%x-%x-%x-%x", raw[0:4], raw[4:6], raw[6:8], raw[8:10], raw[10:16]), nil
+ }
+
+-func (s *Soda) fetchPCWebPlaylistSearch(keyword string) ([]byte, error) {
+-	return s.fetchPCWebSearch("playlist", keyword)
+-}
+-
+-func (s *Soda) fetchPCWebSearch(searchType, keyword string) ([]byte, error) {
++func (s *Soda) fetchPCWebSearch(searchType, keyword string, page, limit int) ([]byte, error) {
+ 	searchID, err := sodaNewSearchID()
+ 	if err != nil {
+ 		return nil, err
+@@ -95,7 +91,7 @@ func (s *Soda) fetchPCWebSearch(searchType, keyword string) ([]byte, error) {
+ 		opts = append(opts, utils.WithHeader("Cookie", cookie))
+ 	}
+ 	return utils.Get(
+-		sodaPCWebSearchURL(searchType, keyword, searchID, 0, sodaPCWebSearchPageSize),
++		sodaPCWebSearchURL(searchType, keyword, searchID, (page-1)*limit, limit),
+ 		opts...,
+ 	)
+ }
+@@ -155,7 +151,7 @@ func (s *Soda) fetchSignedPCSearch(searchType, keyword string) ([]byte, error) {
+ 	return body, nil
+ }
+
+-func (s *Soda) fetchTrackSearch(keyword string) ([]byte, error) {
++func (s *Soda) fetchTrackSearch(keyword string, page, limit int) ([]byte, error) {
+ 	var attempts []string
+ 	tryBody := func(source string, body []byte, err error) ([]byte, bool) {
+ 		if err == nil {
+@@ -168,19 +164,20 @@ func (s *Soda) fetchTrackSearch(keyword string) ([]byte, error) {
+ 		return nil, false
+ 	}
+
+-	if s.HasSigner() {
++	// 签名 PC 接口未暴露 count，分页走支持游标和条数的分支。
++	if s.HasSigner() && page == 1 && limit == sodaPCWebSearchPageSize {
+ 		body, err := s.fetchSignedPCSearch("track", keyword)
+ 		if body, ok := tryBody("signed", body, err); ok {
+ 			return body, nil
+ 		}
+ 	}
+
+-	body, err := s.fetchPCWebSearch("track", keyword)
++	body, err := s.fetchPCWebSearch("track", keyword, page, limit)
+ 	if body, ok := tryBody("web", body, err); ok {
+ 		return body, nil
+ 	}
+
+-	body, err = s.fetchAndroidSearch("track", keyword, 1, sodaAndroidSearchPageSize)
++	body, err = s.fetchAndroidSearch("track", keyword, page, limit)
+ 	if body, ok := tryBody("android", body, err); ok {
+ 		return body, nil
+ 	}

@@ -11,6 +11,8 @@
 
 Go 使用官方 Go Module zip/mod/info，包含实际构建需要的全部两项模块；go.sum 验证模块内容。KG 使用固定 commit 的 GitHub 源码归档。WY 使用官方 npm tgz，SHA1 4ec9c5b9a2b99b81598bcd5ce120831b3efe6316，与 npm registry 及原 yarn.lock 的 integrity 一致。
 
+`music-engine/prepare-upstream.sh` 生成 Go vendor 目录，并将 `music-engine/patches/` 下的补丁应用到构建副本。更新 music-lib 版本时同步核对这些补丁。
+
 SHA256SUMS 记录原始文件的校验值；在此目录 Linux 可执行 sha256sum -c SHA256SUMS，Windows 可执行 Get-FileHash 对照。Docker 默认使用本地归档，不再依赖三个主项目的发布渠道。Go 模块依赖可从本地文件代理恢复；JS 传递依赖、pnpm 工具、基础镜像及 apt 软件包仍需缓存或网络。此备份不保证音乐平台接口本身永久可用。
 
 升级：先核实新版本及许可、下载原始归档、校验并保留旧版，再同步 Dockerfile、package.json/lockfile、Go 版本、接口能力和测试，重新生成校验清单。不自动跟踪 latest，不修改原始归档。

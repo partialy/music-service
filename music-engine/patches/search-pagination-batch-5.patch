@@ -1,0 +1,295 @@
+diff --git a/apple/apple.go b/apple/apple.go
+index 5fb0952..ea4cee1 100644
+--- a/apple/apple.go
++++ b/apple/apple.go
+@@ -203,10 +203,15 @@ func (a *Apple) ampGetRaw(uri string) ([]byte, error) {
+
+ // Search 在 Apple Music 曲库中搜索歌曲。
+ func (a *Apple) Search(keyword string) ([]model.Song, error) {
++	return a.SearchPage(keyword, 1, 30)
++}
++
++func (a *Apple) SearchPage(keyword string, page, limit int) ([]model.Song, error) {
+ 	params := url.Values{}
+ 	params.Set("term", keyword)
+ 	params.Set("types", "songs")
+-	params.Set("limit", "30")
++	params.Set("limit", strconv.Itoa(limit))
++	params.Set("offset", strconv.Itoa((page-1)*limit))
+
+ 	uri := fmt.Sprintf("/v1/catalog/%s/search", a.storefront)
+ 	body, err := a.ampGet(uri, params)
+@@ -228,10 +233,15 @@ func (a *Apple) Search(keyword string) ([]model.Song, error) {
+
+ // SearchAlbum 在 Apple Music 曲库中搜索专辑。
+ func (a *Apple) SearchAlbum(keyword string) ([]model.Playlist, error) {
++	return a.SearchAlbumPage(keyword, 1, 20)
++}
++
++func (a *Apple) SearchAlbumPage(keyword string, page, limit int) ([]model.Playlist, error) {
+ 	params := url.Values{}
+ 	params.Set("term", keyword)
+ 	params.Set("types", "albums")
+-	params.Set("limit", "20")
++	params.Set("limit", strconv.Itoa(limit))
++	params.Set("offset", strconv.Itoa((page-1)*limit))
+
+ 	uri := fmt.Sprintf("/v1/catalog/%s/search", a.storefront)
+ 	body, err := a.ampGet(uri, params)
+@@ -253,10 +263,15 @@ func (a *Apple) SearchAlbum(keyword string) ([]model.Playlist, error) {
+
+ // SearchPlaylist 在 Apple Music 曲库中搜索歌单。
+ func (a *Apple) SearchPlaylist(keyword string) ([]model.Playlist, error) {
++	return a.SearchPlaylistPage(keyword, 1, 20)
++}
++
++func (a *Apple) SearchPlaylistPage(keyword string, page, limit int) ([]model.Playlist, error) {
+ 	params := url.Values{}
+ 	params.Set("term", keyword)
+ 	params.Set("types", "playlists")
+-	params.Set("limit", "20")
++	params.Set("limit", strconv.Itoa(limit))
++	params.Set("offset", strconv.Itoa((page-1)*limit))
+
+ 	uri := fmt.Sprintf("/v1/catalog/%s/search", a.storefront)
+ 	body, err := a.ampGet(uri, params)
+diff --git a/spotify/song.go b/spotify/song.go
+index b9e8263..d54fa03 100644
+--- a/spotify/song.go
++++ b/spotify/song.go
+@@ -14,8 +14,6 @@ import (
+ 	"github.com/guohuiyuan/music-lib/model"
+ )
+
+-const spotifySearchLimit = 30
+-
+ var lrclibAPIBase = "https://lrclib.net/api"
+
+ func Search(keyword string) ([]model.Song, error) {
+@@ -35,7 +33,12 @@ func GetLyrics(song *model.Song) (string, error) {
+ }
+
+ func (s *Spotify) Search(keyword string) ([]model.Song, error) {
++	return s.SearchPage(keyword, 1, 10)
++}
++
++func (s *Spotify) SearchPage(keyword string, page, limit int) ([]model.Song, error) {
+ 	keyword = strings.TrimSpace(keyword)
++	offset := (page - 1) * limit
+ 	if keyword == "" {
+ 		return nil, errors.New("spotify search keyword is empty")
+ 	}
+@@ -43,7 +46,7 @@ func (s *Spotify) Search(keyword string) ([]model.Song, error) {
+ 		songs, err := s.searchSongsFromWebPlayer(
+ 			context.Background(),
+ 			keyword,
+-			spotifySearchLimit,
++			offset, limit,
+ 		)
+ 		if err != nil {
+ 			return nil, fmt.Errorf("spotify search anonymous fallback: %w", err)
+@@ -54,7 +57,8 @@ func (s *Spotify) Search(keyword string) ([]model.Song, error) {
+ 	query := url.Values{}
+ 	query.Set("q", keyword)
+ 	query.Set("type", "track")
+-	query.Set("limit", strconv.Itoa(spotifySearchLimit))
++	query.Set("limit", strconv.Itoa(limit))
++	query.Set("offset", strconv.Itoa(offset))
+ 	query.Set("market", s.marketOrDefault())
+
+ 	var response spotifySearchResponse
+@@ -63,7 +67,7 @@ func (s *Spotify) Search(keyword string) ([]model.Song, error) {
+ 			songs, fallbackErr := s.searchSongsFromWebPlayer(
+ 				context.Background(),
+ 				keyword,
+-				spotifySearchLimit,
++				offset, limit,
+ 			)
+ 			if fallbackErr == nil {
+ 				return songs, nil
+diff --git a/spotify/album.go b/spotify/album.go
+index 2b71440..64e10ec 100644
+--- a/spotify/album.go
++++ b/spotify/album.go
+@@ -12,8 +12,7 @@ import (
+ )
+
+ const (
+-	spotifyAlbumSearchLimit = 20
+-	spotifyAlbumPageSize    = 50
++		spotifyAlbumPageSize    = 50
+ )
+
+ func SearchAlbum(keyword string) ([]model.Playlist, error) {
+@@ -29,7 +28,12 @@ func ParseAlbum(link string) (*model.Playlist, []model.Song, error) {
+ }
+
+ func (s *Spotify) SearchAlbum(keyword string) ([]model.Playlist, error) {
++	return s.SearchAlbumPage(keyword, 1, 10)
++}
++
++func (s *Spotify) SearchAlbumPage(keyword string, page, limit int) ([]model.Playlist, error) {
+ 	keyword = strings.TrimSpace(keyword)
++	offset := (page - 1) * limit
+ 	if keyword == "" {
+ 		return nil, errors.New("spotify album search keyword is empty")
+ 	}
+@@ -37,7 +41,7 @@ func (s *Spotify) SearchAlbum(keyword string) ([]model.Playlist, error) {
+ 		albums, err := s.searchAlbumsFromWebPlayer(
+ 			context.Background(),
+ 			keyword,
+-			spotifyAlbumSearchLimit,
++			offset, limit,
+ 		)
+ 		if err != nil {
+ 			return nil, fmt.Errorf("spotify album search anonymous fallback: %w", err)
+@@ -48,7 +52,8 @@ func (s *Spotify) SearchAlbum(keyword string) ([]model.Playlist, error) {
+ 	query := url.Values{}
+ 	query.Set("q", keyword)
+ 	query.Set("type", "album")
+-	query.Set("limit", strconv.Itoa(spotifyAlbumSearchLimit))
++	query.Set("limit", strconv.Itoa(limit))
++	query.Set("offset", strconv.Itoa(offset))
+ 	query.Set("market", s.marketOrDefault())
+
+ 	var response spotifySearchResponse
+@@ -57,7 +62,7 @@ func (s *Spotify) SearchAlbum(keyword string) ([]model.Playlist, error) {
+ 			albums, fallbackErr := s.searchAlbumsFromWebPlayer(
+ 				context.Background(),
+ 				keyword,
+-				spotifyAlbumSearchLimit,
++				offset, limit,
+ 			)
+ 			if fallbackErr == nil {
+ 				return albums, nil
+diff --git a/spotify/playlist.go b/spotify/playlist.go
+index e372c8b..f5e3ad3 100644
+--- a/spotify/playlist.go
++++ b/spotify/playlist.go
+@@ -16,8 +16,7 @@ import (
+ )
+
+ const (
+-	spotifyPlaylistSearchLimit = 20
+-	spotifyPlaylistPageSize    = 50
++		spotifyPlaylistPageSize    = 50
+ 	spotifyTrackEmbedTimeout   = 8 * time.Second
+ )
+
+@@ -128,7 +127,12 @@ func ParsePlaylist(link string) (*model.Playlist, []model.Song, error) {
+ }
+
+ func (s *Spotify) SearchPlaylist(keyword string) ([]model.Playlist, error) {
++	return s.SearchPlaylistPage(keyword, 1, 10)
++}
++
++func (s *Spotify) SearchPlaylistPage(keyword string, page, limit int) ([]model.Playlist, error) {
+ 	keyword = strings.TrimSpace(keyword)
++	offset := (page - 1) * limit
+ 	if keyword == "" {
+ 		return nil, errors.New("spotify playlist search keyword is empty")
+ 	}
+@@ -136,7 +140,7 @@ func (s *Spotify) SearchPlaylist(keyword string) ([]model.Playlist, error) {
+ 		playlists, err := s.searchPlaylistsFromWebPlayer(
+ 			context.Background(),
+ 			keyword,
+-			spotifyPlaylistSearchLimit,
++			offset, limit,
+ 		)
+ 		if err != nil {
+ 			return nil, fmt.Errorf("spotify playlist search anonymous fallback: %w", err)
+@@ -147,7 +151,8 @@ func (s *Spotify) SearchPlaylist(keyword string) ([]model.Playlist, error) {
+ 	query := url.Values{}
+ 	query.Set("q", keyword)
+ 	query.Set("type", "playlist")
+-	query.Set("limit", strconv.Itoa(spotifyPlaylistSearchLimit))
++	query.Set("limit", strconv.Itoa(limit))
++	query.Set("offset", strconv.Itoa(offset))
+ 	query.Set("market", s.marketOrDefault())
+
+ 	var response spotifySearchResponse
+@@ -156,7 +161,7 @@ func (s *Spotify) SearchPlaylist(keyword string) ([]model.Playlist, error) {
+ 			playlists, fallbackErr := s.searchPlaylistsFromWebPlayer(
+ 				context.Background(),
+ 				keyword,
+-				spotifyPlaylistSearchLimit,
++				offset, limit,
+ 			)
+ 			if fallbackErr == nil {
+ 				return playlists, nil
+diff --git a/spotify/web_player.go b/spotify/web_player.go
+index 0c018ad..243054e 100644
+--- a/spotify/web_player.go
++++ b/spotify/web_player.go
+@@ -248,9 +248,9 @@ type spotifyWebPlaylistImages struct {
+ func (s *Spotify) searchSongsFromWebPlayer(
+ 	ctx context.Context,
+ 	keyword string,
+-	limit int,
++	offset, limit int,
+ ) ([]model.Song, error) {
+-	response, err := s.searchSpotifyWebPlayer(ctx, keyword, 0)
++	response, err := s.searchSpotifyWebPlayer(ctx, keyword, offset, limit)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -278,9 +278,9 @@ func (s *Spotify) searchSongsFromWebPlayer(
+ func (s *Spotify) searchAlbumsFromWebPlayer(
+ 	ctx context.Context,
+ 	keyword string,
+-	limit int,
++	offset, limit int,
+ ) ([]model.Playlist, error) {
+-	response, err := s.searchSpotifyWebPlayer(ctx, keyword, 0)
++	response, err := s.searchSpotifyWebPlayer(ctx, keyword, offset, limit)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -308,9 +308,9 @@ func (s *Spotify) searchAlbumsFromWebPlayer(
+ func (s *Spotify) searchPlaylistsFromWebPlayer(
+ 	ctx context.Context,
+ 	keyword string,
+-	limit int,
++	offset, limit int,
+ ) ([]model.Playlist, error) {
+-	response, err := s.searchSpotifyWebPlayer(ctx, keyword, 0)
++	response, err := s.searchSpotifyWebPlayer(ctx, keyword, offset, limit)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -338,12 +338,12 @@ func (s *Spotify) searchPlaylistsFromWebPlayer(
+ func (s *Spotify) searchSpotifyWebPlayer(
+ 	ctx context.Context,
+ 	keyword string,
+-	offset int,
++	offset, limit int,
+ ) (*spotifyWebSearchResponse, error) {
+ 	if offset < 0 {
+ 		offset = 0
+ 	}
+-	searchCacheKey := spotifyWebPlayerSearchCacheKey(keyword, offset)
++	searchCacheKey := spotifyWebPlayerSearchCacheKey(keyword, offset, limit)
+ 	if response := spotifyLoadWebSearchCache(searchCacheKey); response != nil {
+ 		return response, nil
+ 	}
+@@ -353,7 +353,7 @@ func (s *Spotify) searchSpotifyWebPlayer(
+ 		"variables": map[string]any{
+ 			"searchTerm":                    keyword,
+ 			"offset":                        offset,
+-			"limit":                         spotifySearchLimit,
++			"limit":                         limit,
+ 			"numberOfTopResults":            5,
+ 			"includeAudiobooks":             true,
+ 			"includeArtistHasConcertsField": false,
+@@ -788,9 +788,9 @@ func spotifyWebPlayerCacheKey() string {
+ 		strings.TrimRight(spotifyPartnerBase, "/")
+ }
+
+-func spotifyWebPlayerSearchCacheKey(keyword string, offset int) string {
++func spotifyWebPlayerSearchCacheKey(keyword string, offset, limit int) string {
+ 	return spotifyWebPlayerCacheKey() + "\x00" +
+-		strconv.Itoa(offset) + "\x00" +
++		strconv.Itoa(offset) + "\x00" + strconv.Itoa(limit) + "\x00" +
+ 		strings.TrimSpace(keyword)
+ }
+

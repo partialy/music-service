@@ -2,7 +2,7 @@
 
 `GET /api/v1/lib/song/quality`
 
-platform 可选 wy/kg/kw/qq/migu/qianqian/soda/fivesing/jamendo/joox/bilibili/apple/spotify，也接受 netease/kugou/kuwo。先用 platform/list 确认能力。
+platform 可选 wy/kg/kw/qq/migu/qianqian/soda/fivesing/jamendo/joox/bilibili/apple/spotify，也接受 netease/kugou/kuwo。先用 platform/list 确认能力。 酷我、汽水、咪咕、QQ 音乐、千千、5sing、哔哩哔哩、Jamendo 和 JOOX 返回各自支持的音质目录。Apple Music 和 Spotify 的音质目录仅包含 preview。单首歌曲可用档位以指定音质的播放地址接口为准。
 
 直连可用 X-Music-Credential 请求头提供调用者自己授权的原生配置；勿在 URL 或试调填写秘密。
 

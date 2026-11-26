@@ -2,7 +2,7 @@
 
 `POST /api/v1/lib/song/url`
 
-platform 可选 wy/kg/kw/qq/migu/qianqian/soda/fivesing/jamendo/joox/bilibili/apple/spotify，也接受 netease/kugou/kuwo。先用 platform/list 确认能力。 JSON body 中 song 必须使用原生搜索/解析结果完整对象，保留 extra、link、source。quality 使用原生音质标识。
+platform 可选 wy/kg/kw/qq/migu/qianqian/soda/fivesing/jamendo/joox/bilibili/apple/spotify，也接受 netease/kugou/kuwo。先用 platform/list 确认能力。JSON body 中的 song 通常使用原生搜索或解析结果完整对象，保留 extra、link、source。酷我默认播放地址支持只传 `song: { "id": "228908", "source": "kuwo" }`，其中 `id` 使用酷我 RID。
 
 直连可用 X-Music-Credential 请求头提供调用者自己授权的原生配置；勿在 URL 或试调填写秘密。
 

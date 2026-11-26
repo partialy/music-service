@@ -12,6 +12,7 @@ ENV GOPROXY=file:///proxy GOSUMDB=off GOTOOLCHAIN=local
 COPY music-engine/go.mod music-engine/go.sum ./
 RUN go mod download && go mod verify
 COPY music-engine/ ./
+RUN bash prepare-upstream.sh
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/music-go .
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*

@@ -7,3 +7,4 @@ docs
 .env.*
 !server/.env.example
 music-kg/upstream
+music-engine/vendor

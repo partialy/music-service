@@ -16,7 +16,7 @@ NodeBase Server / Admin + 独立原生 Go music-lib 服务。Go 已接入 13 个
 
 ## 本地开发
 Go 1.25+、Node 22+。分别启动：
-- 在 music-engine 目录设置 MUSIC_GO_TOKEN，go run .（默认 127.0.0.1:3201）。
+- 在 music-engine 目录执行 `bash prepare-upstream.sh`，再设置 MUSIC_GO_TOKEN 并执行 `go run .`（默认 127.0.0.1:3201）。Windows 可用 Git Bash 准备 Go 依赖。
 - 复制 server/.env.example 到 server/.env（若已有则只补配置），MUSIC_GO_TOKEN 与 Go 相同，MUSIC_GO_URL=http://127.0.0.1:3201；npm run dev --prefix server。
 - KG：从 upstream-sources/kg 的归档解包到 music-kg/upstream（tar --strip-components=1），进入 upstream 执行 pnpm install --prod --frozen-lockfile --ignore-scripts。回到 music-kg，设置 HOST=127.0.0.1、PORT=3202，执行 node bootstrap.cjs。Node 配置 MUSIC_KG_URL=http://127.0.0.1:3202。
 - WY：npm ci --omit=dev --ignore-scripts --prefix music-wy；设置 HOST=127.0.0.1、PORT=3203，执行 node music-wy/bootstrap.cjs。Node 配置 MUSIC_WY_URL=http://127.0.0.1:3203。启动禁用 npm 版本检测及默认匿名注册网络请求。

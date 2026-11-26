@@ -1,6 +1,8 @@
 package bridge
 
 import (
+	"slices"
+
 	"github.com/guohuiyuan/music-lib/apple"
 	"github.com/guohuiyuan/music-lib/bilibili"
 	"github.com/guohuiyuan/music-lib/fivesing"
@@ -58,7 +60,10 @@ func register(id, source string, newProvider func(string) provider.MusicProvider
 	if source == "soda" {
 		p.Experimental = []string{"login.create", "login.check"}
 	}
-	if source == "qianqian" || source == "jamendo" {
+	if source == "qianqian" {
+		p.Actions = slices.DeleteFunc(p.Actions, func(action string) bool { return action == "playlist.search" })
+	}
+	if source == "jamendo" {
 		p.Experimental = []string{"playlist.search"}
 	}
 	if source == "kugou" {
@@ -73,7 +78,7 @@ var entries = []entry{
 	register("kg", "kugou", func(c string) provider.MusicProvider { return kugou.New(c) }, true, true, true, true, true, true, true, ""),
 	register("kw", "kuwo", func(c string) provider.MusicProvider { return kuwo.New(c) }, true, true, true, true, false, false, false, ""),
 	register("migu", "migu", func(c string) provider.MusicProvider { return migu.New(c) }, true, false, true, true, false, false, false, ""),
-	register("qianqian", "qianqian", func(c string) provider.MusicProvider { return qianqian.New(c) }, true, false, true, false, false, false, false, "Playlist search may be unstable"),
+	register("qianqian", "qianqian", func(c string) provider.MusicProvider { return qianqian.New(c) }, true, false, true, false, false, false, false, "Upstream does not support playlist search"),
 	register("soda", "soda", func(c string) provider.MusicProvider { return soda.New(c) }, true, false, true, true, true, true, false, "QR login experimental; authorized playback only"),
 	register("fivesing", "fivesing", func(c string) provider.MusicProvider { return fivesing.New(c) }, false, false, false, false, false, false, false, ""),
 	register("jamendo", "jamendo", func(c string) provider.MusicProvider { return jamendo.New(c) }, true, false, false, false, false, false, false, "Playlist search may be unstable"),

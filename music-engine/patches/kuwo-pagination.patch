@@ -1,0 +1,116 @@
+diff --git a/kuwo/song.go b/kuwo/song.go
+index eb67802..4094612 100644
+--- a/kuwo/song.go
++++ b/kuwo/song.go
+@@ -18,6 +18,11 @@ func Parse(link string) (*model.Song, error) { return defaultKuwo.Parse(link) }
+
+ // Search 搜索歌曲
+ func (k *Kuwo) Search(keyword string) ([]model.Song, error) {
++	return k.SearchPage(keyword, 1, 10)
++}
++
++// SearchPage 搜索指定页的歌曲，page 从 1 开始。
++func (k *Kuwo) SearchPage(keyword string, page, limit int) ([]model.Song, error) {
+ 	params := url.Values{}
+ 	params.Set("vipver", "1")
+ 	params.Set("client", "kt")
+@@ -29,8 +34,8 @@ func (k *Kuwo) Search(keyword string) ([]model.Song, error) {
+ 	params.Set("mobi", "1")
+ 	params.Set("issubtitle", "1")
+ 	params.Set("show_copyright_off", "1")
+-	params.Set("pn", "0")
+-	params.Set("rn", "10")
++	params.Set("pn", strconv.Itoa(page-1))
++	params.Set("rn", strconv.Itoa(limit))
+ 	params.Set("all", keyword)
+
+ 	apiURL := "http://www.kuwo.cn/search/searchMusicBykeyWord?" + params.Encode()
+diff --git a/kuwo/album.go b/kuwo/album.go
+index 3064ede..030528c 100644
+--- a/kuwo/album.go
++++ b/kuwo/album.go
+@@ -23,6 +23,15 @@ func ParseAlbum(link string) (*model.Playlist, []model.Song, error) {
+
+ // SearchAlbum 搜索专辑
+ func (k *Kuwo) SearchAlbum(keyword string) ([]model.Playlist, error) {
++	albums, err := k.SearchAlbumPage(keyword, 1, 10)
++	if err == nil && len(albums) == 0 {
++		return nil, errors.New("no albums found")
++	}
++	return albums, err
++}
++
++// SearchAlbumPage 搜索指定页的专辑。
++func (k *Kuwo) SearchAlbumPage(keyword string, page, limit int) ([]model.Playlist, error) {
+ 	var resp struct {
+ 		AlbumList []struct {
+ 			AlbumID  string `json:"albumid"`
+@@ -40,7 +49,7 @@ func (k *Kuwo) SearchAlbum(keyword string) ([]model.Playlist, error) {
+ 		} `json:"albumlist"`
+ 	}
+
+-	if err := k.searchCollection(keyword, "album", &resp); err != nil {
++	if err := k.searchCollection(keyword, "album", page, limit, &resp); err != nil {
+ 		return nil, err
+ 	}
+
+@@ -70,10 +79,6 @@ func (k *Kuwo) SearchAlbum(keyword string) ([]model.Playlist, error) {
+ 		})
+ 	}
+
+-	if len(albums) == 0 {
+-		return nil, errors.New("no albums found")
+-	}
+-
+ 	return albums, nil
+ }
+
+diff --git a/kuwo/playlist.go b/kuwo/playlist.go
+index 9502458..61b3c56 100644
+--- a/kuwo/playlist.go
++++ b/kuwo/playlist.go
+@@ -234,6 +234,11 @@ func decodeKuwoPlaylistBody(body []byte) []byte {
+ }
+
+ func (k *Kuwo) SearchPlaylist(keyword string) ([]model.Playlist, error) {
++	return k.SearchPlaylistPage(keyword, 1, 10)
++}
++
++// SearchPlaylistPage 搜索指定页的歌单。
++func (k *Kuwo) SearchPlaylistPage(keyword string, page, limit int) ([]model.Playlist, error) {
+ 	var resp struct {
+ 		AbsList []struct {
+ 			PlaylistID string `json:"playlistid"`
+@@ -245,7 +250,7 @@ func (k *Kuwo) SearchPlaylist(keyword string) ([]model.Playlist, error) {
+ 		} `json:"abslist"`
+ 	}
+
+-	if err := k.searchCollection(keyword, "playlist", &resp); err != nil {
++	if err := k.searchCollection(keyword, "playlist", page, limit, &resp); err != nil {
+ 		return nil, err
+ 	}
+
+diff --git a/kuwo/kuwo.go b/kuwo/kuwo.go
+index 6b30c34..3389b6a 100644
+--- a/kuwo/kuwo.go
++++ b/kuwo/kuwo.go
+@@ -66,7 +66,7 @@ type kuwoPlaylistDetailResponse struct {
+ }
+
+ // 酷我的歌单和专辑搜索共用同一个 legacy 路由，仅通过 ft 参数区分类型。
+-func (k *Kuwo) searchCollection(keyword, ft string, out interface{}) error {
++func (k *Kuwo) searchCollection(keyword, ft string, page, limit int, out interface{}) error {
+ 	params := url.Values{}
+ 	params.Set("all", keyword)
+ 	params.Set("ft", ft)
+@@ -75,8 +75,8 @@ func (k *Kuwo) searchCollection(keyword, ft string, out interface{}) error {
+ 	params.Set("pcmp4", "1")
+ 	params.Set("geo", "c")
+ 	params.Set("vipver", "1")
+-	params.Set("pn", "0")
+-	params.Set("rn", "10")
++	params.Set("pn", strconv.Itoa(page-1))
++	params.Set("rn", strconv.Itoa(limit))
+ 	params.Set("rformat", "json")
+ 	params.Set("encoding", "utf8")
+
