@@ -5,7 +5,7 @@ COPY upstream-sources/SHA256SUMS /archives/SHA256SUMS
 RUN cd /archives && grep "  go/" SHA256SUMS | sha256sum -c -
 RUN mkdir -p /proxy/github.com/guohuiyuan/music-lib/@v /proxy/golang.org/x/text/@v && \
     for ext in zip mod info; do \
-      cp /archives/go/music-lib-v1.1.3-0.20261122145328-3c48a6bb2394.$ext /proxy/github.com/guohuiyuan/music-lib/@v/v1.1.3-0.20261122145328-3c48a6bb2394.$ext; \
+      cp /archives/go/music-lib-v1.1.3-0.20261126105644-7c384c2e7e2d.$ext /proxy/github.com/guohuiyuan/music-lib/@v/v1.1.3-0.20261126105644-7c384c2e7e2d.$ext; \
       cp /archives/go/x-text-v0.39.0.$ext /proxy/golang.org/x/text/@v/v0.39.0.$ext; \
     done
 ENV GOPROXY=file:///proxy GOSUMDB=off GOTOOLCHAIN=local

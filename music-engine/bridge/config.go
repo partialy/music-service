@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-const UpstreamVersion = "v1.1.3-0.20261122145328-3c48a6bb2394"
+const UpstreamVersion = "v1.1.3-0.20261126105644-7c384c2e7e2d"
 
 type Config struct {
 	Host, Port, Token    string
