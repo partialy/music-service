@@ -8,6 +8,7 @@ import type { WyClient } from '../../modules/music/wy-client';
 import type { KgClient } from '../../modules/music/kg-client';
 import type { MusicEngineClient } from '../../modules/music/engine-client';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { createQqUserLoginRouter } from '../../modules/music/qq-user-login';
 
 const filters = z.object({
   from: z.coerce.number().int().nonnegative().optional(),
@@ -21,6 +22,7 @@ const filters = z.object({
 
 export function createMusicAdminRoutes(db: Database.Database, credentials: CredentialStore, engine: MusicEngineClient, adminToken?: string, kg?: KgClient, wy?: WyClient, kgLite?: KgClient) {
   const router = express.Router();
+  router.use('/music/user-login/qq', createQqUserLoginRouter(engine, adminToken));
   router.get('/credentials', (_req, res) => respond(res, 200, 'success', 'OK', credentials.list()));
   router.put('/credentials/:platform', (req, res) => {
     const { platform, adapter } = credentialTarget(req.params.platform, req.query.adapter);
