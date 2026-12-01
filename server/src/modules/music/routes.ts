@@ -33,6 +33,7 @@ export function musicRouter(engine: MusicEngineClient, managed?: CredentialStore
       const input = entry.method === 'POST' ? record(req.body) : record(req.query);
       const platform = canonicalPlatform(input.platform);
       if (!platform) throw new ApiError(400, 'input', 'Unknown platform');
+      if (entry.action === 'song.lyric.qq' && platform !== 'qq') throw new ApiError(400, 'input', 'QQ lyrics require qq platform');
       res.locals.platform = platform;
       const { platform: _platform, credential: _credential, cookie: _cookie, ...params } = input;
       if (_credential !== undefined || _cookie !== undefined) throw new ApiError(400, 'input', 'Use X-Music-Credential header');

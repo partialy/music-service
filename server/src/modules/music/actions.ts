@@ -5,6 +5,7 @@ export const actions = [
   { method: 'POST', path: '/song/url/quality', action: 'song.url.quality', proxy: true },
   { method: 'GET', path: '/song/quality', action: 'song.quality', proxy: true },
   { method: 'POST', path: '/song/lyric', action: 'song.lyric', proxy: true },
+  { method: 'POST', path: '/song/lyric/qq', action: 'song.lyric.qq', proxy: true },
   { method: 'GET', path: '/song/hot', action: 'song.hot', proxy: true },
   { method: 'GET', path: '/playlist/search', action: 'playlist.search', proxy: true },
   { method: 'GET', path: '/playlist/tracks', action: 'playlist.tracks', proxy: true },
