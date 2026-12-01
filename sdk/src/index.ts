@@ -20,7 +20,7 @@ export type { FivesingQuality } from './fivesing';
 export type { JamendoQuality } from './jamendo';
 export type { JooxLocale, JooxQuality, JooxSearchOptions } from './joox';
 export type { QianqianQuality } from './qianqian';
-export type { QqQuality } from './qq';
+export type { QqQuality, QqStructuredLyrics } from './qq';
 export type { SodaQuality } from './soda';
 export type { SpotifyQuality } from './spotify';
 export type { KuwoAlbum, KuwoPlaylist, KuwoQuality, KuwoQualityOption, KuwoQualityValue, KuwoSearchOptions, KuwoSong } from './kuwo';

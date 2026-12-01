@@ -57,3 +57,8 @@ if (song) {
 两源支持歌曲、专辑和歌单搜索。`page`、`limit` 默认是 1 和 10。Apple Music 每页最多请求 25 条，沿用 Go 凭据配置的 storefront，默认 `us`。Spotify 每页最多请求 10 条，偏移量最多 1000。Spotify 官方 API 按凭据的市场配置搜索，匿名搜索使用上游给出的地区和目录。
 
 播放只提供试听。音质目录枚举 `preview`，`getUrl` 也接受 `auto` 或省略音质。优先传搜索结果的 `playback`，它会保留上游带回的试听地址。单曲有没有试听由上游决定，取不到时 SDK 保留接口错误。网易和酷狗继续使用现有稳定源。
+
+
+## QQ ????
+
+await music.qq.getLyrics(songId) ?? QqStructuredLyrics?format?original?romanization?translation???? Go Engine ? Node???????????
