@@ -101,8 +101,7 @@ chmod 600 .env
 | --- | --- |
 | MUSIC_SERVICE_BIND | 宿主机绑定地址；宿主机反代访问保持 `127.0.0.1`，需要直连容器端口时设为 LAN/ZeroTier IP |
 | PORT | Node 监听端口、Docker 映射端口和 Nacos 实例端口，默认 3200 |
-| TRUSTED_PROXIES | 宿主机 HTTPS 反向代理时建议设为 `loopback,linklocal,uniquelocal`，便于识别 `X-Forwarded-Proto` |
-| ADMIN_ORIGIN | 仅在管理端独立域名跨域访问时填写，同源反代时可保持默认 |
+| TRUSTED_PROXIES | 宿主机 HTTPS 反向代理时建议设为 `loopback,linklocal,uniquelocal`，便于识别 `X-Forwarded-Proto`，使会话 Cookie 带上 `Secure` |
 | REG_TO_NACOS | 是否启用 Nacos 服务注册，默认 false。启用前修改 server/nacos-config.json |
 | MUSIC_GO_TOKEN | Go 内部 HTTP 调用密钥，至少 16 字符 |
 | MUSIC_ADMIN_TOKEN | 受保护的音乐管理操作密钥，至少 16 字符，不等于全站 Admin 登录密码 |
@@ -114,7 +113,7 @@ chmod 600 .env
 
 注意：COOKIE_ENCRYPTION_KEY 更换后旧数据库中的加密 Cookie 将无法正常读取。备份 .env 时应安全保管，不得提交 Git 或向外公开。容器内部引擎地址由 compose.yaml 自动配置，无需另行填写。
 
-**安全边界：** 当前 Admin 并非全站登录鉴权保护，MUSIC_ADMIN_TOKEN 不能替代网关认证。仅在可信局域网试用，确保路由器没有端口转发、宿主机防火墙仅允许可信客户端。若需公网访问，应先配置可信 HTTPS 反向代理和访问认证，并限制管理端及托管代理接口。
+**安全边界：** 当前 Admin 并非全站登录鉴权保护，MUSIC_ADMIN_TOKEN 不能替代网关认证。服务端不校验管理端跨域来源，也不强制 HTTPS 登录（会话 Cookie 的 `Secure` 仅在实际 HTTPS 请求下设置），边界防护由宿主机网关负责。仅在可信局域网试用，确保路由器没有端口转发、宿主机防火墙仅允许可信客户端。若需公网访问，应先配置可信 HTTPS 反向代理和访问认证，并限制管理端及托管代理接口。
 
 ## 5. 构建和启动
 

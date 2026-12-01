@@ -25,6 +25,8 @@ test('应用级管理路由鉴权、公开 API 与内部令牌隔离', async () 
     const health = await fetch(base+'/health');
     assert.equal(health.status,200);
     assert.equal((await fetch(base+'/site-settings')).status,200);
+    // 管理接口不校验来源，未登录请求仍由鉴权返回 401。
+    assert.equal((await fetch(base + '/admin/menus', { headers: { Origin: 'https://untrusted.example' } })).status, 401);
     const login = await fetch(base+'/admin/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'test-admin',password:'synthetic-admin-passphrase'})});
     assert.equal(login.status,200);
     const cookie = login.headers.get('set-cookie')?.split(';')[0];

@@ -10,3 +10,4 @@
 - Jamendo 搜索使用上游 `offset` 和 `limit`，歌单搜索为实验能力。JOOX 在上游混合搜索的有限结果内分页，支持 `country`、`lang` 搜索参数。
 - Apple Music 与 Spotify 的歌曲、专辑、歌单搜索均支持分页，默认第 1 页、每页 10 条。Apple Music 每页最多 25 条，Spotify 每页最多 10 条且偏移量不得超过 1000。两个音源仅提供 `preview` 音质和试听地址。
 - 音源接口的内网联调原始响应存放在 `docs/data/`，接口目录见 `server/api-docs/`。
+- 管理端接口不校验跨域来源，也不强制 HTTPS 登录；会话 Cookie 的 `Secure` 仅跟随实际 HTTPS 请求，网络边界与访问认证由宿主机网关负责。

@@ -8,6 +8,7 @@ async function fixture(fn: (base: string, advance: (ms: number) => void) => Prom
   let now = 1700000000000;
   const auth = createAdminAuth({ username: 'admin', password: 'synthetic-test-passphrase', serviceToken: 'synthetic-service-token', now: () => now });
   const app = express();
+  app.set('trust proxy', 'loopback');
   app.use(express.json());
   app.use('/api/v1/admin/auth', auth.router);
   app.use('/api/v1/admin', auth.requireAdmin);
@@ -58,4 +59,17 @@ test('独立服务令牌仅能调用QQ用户登录中继', async () => fixture(a
   assert.equal((await fetch(endpoint,{method:'POST',headers:{cookie}})).status,403);
   assert.equal((await fetch(endpoint,{method:'POST',headers:{'X-Music-Admin-Token':'synthetic-service-token'}})).status,200);
   assert.equal((await fetch(base+'/settings',{headers:{'X-Music-Admin-Token':'synthetic-service-token'}})).status,401);
+}));
+
+test('HTTP 与 HTTPS 代理下均可登录，Cookie Secure 跟随请求协议', async () => fixture(async base => {
+  const result = await login(base);
+  assert.equal(result.status, 200);
+  const cookie = result.headers.get('set-cookie')!;
+  assert.match(cookie, /HttpOnly/i);
+  assert.match(cookie, /SameSite=Strict/i);
+  assert.doesNotMatch(cookie, /;\s*Secure(?:;|$)/i);
+  assert.equal((await fetch(base + '/auth/me', { headers: { cookie: cookie.split(';')[0]! } })).status, 200);
+  const https = await fetch(base + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-Proto': 'https' }, body: JSON.stringify({ username: 'admin', password: 'synthetic-test-passphrase' }) });
+  assert.equal(https.status, 200);
+  assert.match(https.headers.get('set-cookie')!, /;\s*Secure(?:;|$)/i);
 }));

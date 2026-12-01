@@ -9,7 +9,6 @@ services:
     environment:
       PORT: ${PORT:-3200}
       REG_TO_NACOS: ${REG_TO_NACOS:-false}
-      ADMIN_ORIGIN: ${ADMIN_ORIGIN:-http://127.0.0.1:5200}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       MUSIC_WY_URL: http://music-wy:3203
       MUSIC_WY_TIMEOUT_MS: ${MUSIC_WY_TIMEOUT_MS:-30000}

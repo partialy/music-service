@@ -12,7 +12,7 @@ NodeBase Server / Admin + 独立原生 Go music-lib 服务。Go 已接入 13 个
 3. `docker compose up -d --build` 启动后端及四个音乐引擎容器。
 4. 在宿主机（如 Nginx）直接托管 `web-admin/` 静态文件，并将 `/api/v1/` 和 `/upstream-docs/` 反向代理到 Docker `music-service`（参考 `deploy/nginx-admin.conf.example`）。
 
-默认只发布 Node `127.0.0.1:3200` 供宿主机反代访问；Go 内部地址 http://music-go:3201，KG 内部地址 http://music-kg:3202，WY 内部地址 http://music-wy:3203，KG Lite 内部地址 http://music-kg-lite:3204。需要远程直连容器端口时设置 `MUSIC_SERVICE_BIND`，并通过可信网关鉴权，尤其 `/api/v1/admin` 不可直接暴露公网。宿主机使用 HTTPS 反向代理时可配置 `TRUSTED_PROXIES` 或 `ADMIN_ORIGIN`。数据库保存在 `music-data` 命名卷。不要随意 `docker compose down -v`。
+默认只发布 Node `127.0.0.1:3200` 供宿主机反代访问；Go 内部地址 http://music-go:3201，KG 内部地址 http://music-kg:3202，WY 内部地址 http://music-wy:3203，KG Lite 内部地址 http://music-kg-lite:3204。需要远程直连容器端口时设置 `MUSIC_SERVICE_BIND`，并通过可信网关鉴权，尤其 `/api/v1/admin` 不可直接暴露公网。宿主机使用 HTTPS 反向代理时可配置 `TRUSTED_PROXIES` 以识别 `X-Forwarded-Proto`。数据库保存在 `music-data` 命名卷。不要随意 `docker compose down -v`。
 
 独立升级 Go：docker compose up -d --build --no-deps music-go；独立升级 KG：docker compose up -d --build --no-deps music-kg；独立升级 WY：docker compose up -d --build --no-deps music-wy；独立升级 KG Lite：docker compose up -d --build --no-deps music-kg-lite。
 

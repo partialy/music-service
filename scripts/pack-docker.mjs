@@ -145,7 +145,6 @@ cp -n .env.example .env
 - \`COOKIE_ENCRYPTION_KEY\`：64 位十六进制字符（可运行 \`openssl rand -hex 32\` 生成）。
 - \`MUSIC_SERVICE_BIND\`：仅由宿主机 Nginx 反代时保持 \`127.0.0.1\`；如需局域网 / ZeroTier 直连 \`3200\` 端口再改为对应网卡 IP。
 - \`TRUSTED_PROXIES\`：宿主机使用 HTTPS 反代时建议填写 \`loopback,linklocal,uniquelocal\`，以便后端识别 \`X-Forwarded-Proto\`。
-- \`ADMIN_ORIGIN\`：仅当管理端通过独立域名跨域访问时填写，同源反代可保持默认。
 
 Nacos 配置位于 **\`server/nacos-config.json\`**，镜像构建时会复制到容器 \`/app/server/nacos-config.json\`。启用注册前将其中的样例服务名、地址和实例 IP 改为实际值，并在 \`.env\` 设置 \`REG_TO_NACOS=true\`。
 

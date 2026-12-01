@@ -16,7 +16,7 @@ function tokenOf(req: Request): string {
   return /^[a-f0-9]{64}$/.test(value) ? value : '';
 }
 
-export function createAdminAuth(config: { username: string; password?: string; serviceToken?: string; production?: boolean; now?: () => number }) {
+export function createAdminAuth(config: { username: string; password?: string; serviceToken?: string; now?: () => number }) {
   const now = config.now ?? Date.now;
   const sessions = new Map<string, number>();
   const attempts = new Map<string, { count: number; until: number }>();
@@ -33,14 +33,13 @@ export function createAdminAuth(config: { username: string; password?: string; s
     return Boolean(token && (sessions.get(digest(token).toString('hex')) ?? 0) > now());
   }
   const cookieOptions = (req: Request) => ({
-    httpOnly: true, secure: req.secure || Boolean(config.production), sameSite: 'strict' as const,
+    httpOnly: true, secure: req.secure, sameSite: 'strict' as const,
     path: '/api/v1/admin',
   });
   router.use((_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
   router.post('/login', (req, res) => {
     sweep();
     if (!config.password || config.password.length < 12) return failure(res, 503, '尚未配置管理员登录密码');
-    if (config.production && !req.secure) return failure(res, 400, '管理后台登录必须使用 HTTPS');
     const ip = req.ip || 'unknown';
     const attempt = attempts.get(ip) ?? { count: 0, until: now() + WINDOW };
     if (attempt.count >= 5 || global.count >= 100 || (!attempts.has(ip) && attempts.size >= 10000)) {

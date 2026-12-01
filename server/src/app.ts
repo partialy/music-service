@@ -15,7 +15,6 @@ import cors from 'cors';
 import helmet from 'helmet';
 import type { AppConfig } from './config/env';
 import { ApiError } from './api/api-error';
-import { ApiCode } from './api/codes';
 import { createAdminRoutes } from './api/admin/routes';
 import { createAdminAuth } from './api/admin/auth';
 import { createPublicRoutes } from './api/public-routes';
@@ -74,25 +73,8 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
   });
   app.use('/api/v1', requestLogger(db));
   app.use('/api/v1', requestLogMiddleware(services.systemConfig, db));
-  const adminOrigins = new Set([config.adminOrigin]);
-  if (config.nodeEnv === 'development') {
-    const configuredOrigin = new URL(config.adminOrigin);
-    const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
-    if (loopbackHosts.includes(configuredOrigin.hostname)) {
-      for (const hostname of loopbackHosts) {
-        configuredOrigin.hostname = hostname;
-        adminOrigins.add(configuredOrigin.origin);
-      }
-    }
-  }
-  const adminCors = cors({
-    credentials: true,
-    origin(origin, callback) {
-      if (!origin || adminOrigins.has(origin)) return callback(null, true);
-      callback(new ApiError(403, ApiCode.Failure, '跨域来源未被允许'));
-    },
-  });
   const publicCors = cors({ origin: '*' });
+  // 仅公开接口允许跨域；管理接口由同源反代访问，不校验来源。
   app.use((req, res, next) => {
     const publicPath = /^\/api\/v1\/(?:lib|kg|kg-lite|wy)(?:\/|$)/.test(req.path) || req.path === '/api/v1/visits' ||
       req.path.startsWith('/api/v1/uploads/') ||
@@ -100,8 +82,7 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
       /^\/api\/v1\/files\/[^/]+\/content$/.test(req.path) ||
       /^\/api\/v1\/site-settings\/(admin|client)\/icon$/.test(req.path);
     if (publicPath && !req.path.startsWith('/api/v1/admin/')) return publicCors(req, res, next);
-    if (req.get('origin') === `${req.protocol}://${req.get('host')}`) return next();
-    return adminCors(req, res, next);
+    return next();
   });
   // Mount JS proxies before the JSON parser to retain the native request stream.
   const credentials = new CredentialStore(db, config.cookieKey);
@@ -112,7 +93,7 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
   app.use(express.json({ limit: '1mb' }));
   app.use('/api/v1/visits', requestRateLimit(60, 60_000));
   const adminAuth = createAdminAuth({ username: config.adminUsername ?? 'admin', password: config.adminPassword,
-    serviceToken: config.musicAdminToken, production: config.nodeEnv === 'production' });
+    serviceToken: config.musicAdminToken });
   app.use('/api/v1/admin/auth', adminAuth.router);
   app.use('/api/v1/admin', adminAuth.requireAdmin);
   app.use('/api/v1/admin', operationAuditMiddleware(services.operationLogs));
