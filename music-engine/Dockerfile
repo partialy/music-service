@@ -15,7 +15,8 @@ COPY music-engine/ ./
 RUN bash prepare-upstream.sh
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/music-go .
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+# Reuse trusted system CA certificates from the Go builder; no apt bootstrap required.
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /out/music-go /usr/local/bin/music-go
 COPY music-engine/LICENSE.upstream /usr/share/doc/music-go/LICENSE.upstream
 ENV MUSIC_GO_HOST=0.0.0.0 MUSIC_GO_PORT=3201
