@@ -1,5 +1,9 @@
 .git
 docs
+admin
+web-admin
+release
+sdk
 **/node_modules
 **/dist
 **/data

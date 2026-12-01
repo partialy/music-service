@@ -1,11 +1,9 @@
 FROM node:22-bookworm AS build
 WORKDIR /app
 COPY server/package*.json ./server/
-COPY admin/package*.json ./admin/
-RUN npm ci --prefix server && npm ci --prefix admin
+RUN npm ci --prefix server
 COPY server ./server
-COPY admin ./admin
-RUN npm run build --prefix server && npm run build --prefix admin && npm prune --omit=dev --prefix server
+RUN npm run build --prefix server && npm prune --omit=dev --prefix server
 
 FROM node:22-bookworm-slim
 WORKDIR /app
@@ -16,7 +14,6 @@ COPY --from=build /app/server/nacos-sdk ./server/nacos-sdk
 COPY --from=build /app/server/nacos-config.json ./server/nacos-config.json
 COPY --from=build /app/server/migrations ./server/migrations
 COPY --from=build /app/server/api-docs ./server/api-docs
-COPY --from=build /app/admin/dist ./admin/dist
 RUN mkdir -p /app/data && ln -s /app/data /app/server/data && chown node:node /app/data
 USER node
 VOLUME ["/app/data"]

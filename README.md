@@ -4,13 +4,15 @@ NodeBase Server / Admin + 独立原生 Go music-lib 服务。Go 已接入 13 个
 
 ## Docker Compose
 
-完整操作步骤（上传源码、环境配置、启动、验收、备份与升级）：[手动部署指南](DEPLOYMENT.md)。
+完整操作步骤（一键打包、环境配置、宿主机反代托管 `web-admin`、启动、验收、备份与升级）：[手动部署指南](DEPLOYMENT.md)。
 
-1. 复制根目录 .env.example 为 .env，填写不同的 MUSIC_GO_TOKEN、MUSIC_ADMIN_TOKEN（至少 16 位随机字符）和 COOKIE_ENCRYPTION_KEY（64 位十六进制；已有数据库沿用原密钥）。
-2. docker compose up -d --build
-3. http://127.0.0.1:3200/ 进入 Admin，接口文档页面可试调 GET/POST 音乐 API。
+1. 一键打包发布目录（产物输出至 `release/docker/`，自动编译 `admin` 为静态目录 `web-admin/`，不打入后端 Docker 镜像）：
+   - PowerShell：`.\scripts\pack-docker.ps1`（或 `node scripts/pack-docker.mjs`）
+2. 上传 `release/docker/` 到服务器，复制 `.env.example` 为 `.env`，填写不同的 `MUSIC_GO_TOKEN`、`MUSIC_ADMIN_TOKEN`（至少 16 位随机字符）和 `COOKIE_ENCRYPTION_KEY`（64 位十六进制；已有数据库沿用原密钥）。
+3. `docker compose up -d --build` 启动后端及四个音乐引擎容器。
+4. 在宿主机（如 Nginx）直接托管 `web-admin/` 静态文件，并将 `/api/v1/` 和 `/upstream-docs/` 反向代理到 Docker `music-service`（参考 `deploy/nginx-admin.conf.example`）。
 
-只发布 Node 3200，默认绑定 127.0.0.1；Go 内部地址 http://music-go:3201，KG 内部地址 http://music-kg:3202，WY 内部地址 http://music-wy:3203，KG Lite 内部地址 http://music-kg-lite:3204。需要远程访问时设置 MUSIC_SERVICE_BIND，并通过可信网关鉴权，尤其 /api/v1/admin 不可直接暴露公网。数据库保存在 music-data 命名卷。不要随意 docker compose down -v。
+默认只发布 Node `127.0.0.1:3200` 供宿主机反代访问；Go 内部地址 http://music-go:3201，KG 内部地址 http://music-kg:3202，WY 内部地址 http://music-wy:3203，KG Lite 内部地址 http://music-kg-lite:3204。需要远程直连容器端口时设置 `MUSIC_SERVICE_BIND`，并通过可信网关鉴权，尤其 `/api/v1/admin` 不可直接暴露公网。宿主机使用 HTTPS 反向代理时可配置 `TRUSTED_PROXIES` 或 `ADMIN_ORIGIN`。数据库保存在 `music-data` 命名卷。不要随意 `docker compose down -v`。
 
 独立升级 Go：docker compose up -d --build --no-deps music-go；独立升级 KG：docker compose up -d --build --no-deps music-kg；独立升级 WY：docker compose up -d --build --no-deps music-wy；独立升级 KG Lite：docker compose up -d --build --no-deps music-kg-lite。
 

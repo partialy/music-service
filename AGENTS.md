@@ -1,6 +1,7 @@
 # music-service 项目约定
 
-- `server/` 提供 Node API 及管理接口，`music-engine/` 承载 Go music-lib 音源，`music-kg/` 和 `music-wy/` 提供独立原生代理，`admin/` 提供管理界面。
+- `server/` 提供 Node API 及管理接口，`music-engine/` 承载 Go music-lib 音源，`music-kg/` 和 `music-wy/` 提供独立原生代理，`admin/` 为管理端前端源码。
+- `admin/` 静态页面不打包进 Docker 镜像（`Dockerfile` 仅构建和运行 `server/`）。生产发布通过一键打包脚本 `scripts/pack-docker.ps1`（或 `node scripts/pack-docker.mjs`）产出 `release/docker/`，其中已构建的前端静态产物位于 `release/docker/web-admin/`，由宿主机直接托管并反向代理 `/api/v1/` 与 `/upstream-docs/` 至 Docker `server`（参考 `deploy/nginx-admin.conf.example`）。
 - Node 服务按 `REG_TO_NACOS` 开关决定是否读取 `server/nacos-config.json` 并注册到 Nacos。默认关闭，注册端口取 `PORT`。`server/nacos-sdk/` 复制自 `mix-api-cookie/src/nacos`，由服务启动和停机流程统一管理注册与注销。
 - `sdk/` 是独立构建的 TypeScript 客户端包，供 PisaMusic yixi 等调用。`sdk/src/gateway/` 复用 `mix-api-cookie/src/SDK` 的签名与解密实现，更新网关协议时同步原 SDK 文件。
 - SDK 按音源目录组织，共用 `sdk/src/transport.ts` 的签名和响应处理。新增 Go 音源通过 `sdk/src/go-source.ts` 复用搜索、取链和音质接口。SDK 歌曲时长单位为毫秒，`playback` 保留原生取链字段。

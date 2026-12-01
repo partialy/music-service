@@ -1,18 +1,19 @@
 # music-service Docker Compose 手动部署指南
 
-适用于 Linux Docker 服务器，包含 Server/Admin、Go、KG、WY、KG Lite 五个服务。以下示例使用服务器 192.168.9.18、SSH 端口 22、部署目录 /opt/music-service，首次部署前确认端口和目录未被其他项目使用。
+适用于 Linux Docker 服务器，包含 Server、Go、KG、WY、KG Lite 五个容器服务，以及宿主机独立托管的 `web-admin` 静态前端。以下示例使用服务器 192.168.9.18、SSH 端口 22、部署目录 /opt/music-service，首次部署前确认端口和目录未被其他项目使用。
 
 ## 1. 服务架构
 
-| 服务名 | 容器端口 | 宿主机端口 | 用途 |
+| 服务/产物 | 运行位置 | 端口 | 用途 |
 | --- | --- | --- | --- |
-| music-service | 3200 | 192.168.9.18:3200 | NodeBase Server、Admin、统一 API、日志 |
-| music-go | 3201 | 不映射 | music-lib Go 引擎（13 个音源） |
-| music-kg | 3202 | 不映射 | KuGouMusicApi 1.6.3 |
-| music-wy | 3203 | 不映射 | NeteaseCloudMusicApi 4.34.1 |
-| music-kg-lite | 3204 | 不映射 | KuGouMusicApi 1.6.3（platform=lite） |
+| web-admin | 宿主机 Nginx/Web 服务 | 80 / 443（示例） | 已打包 Admin 静态页面，反代 `/api/v1/` 与 `/upstream-docs/` 到 Docker Server |
+| music-service | Docker 容器 | 127.0.0.1:3200 | NodeBase Server、统一 API、原版文档代理、日志 |
+| music-go | Docker 容器 | 不映射 | music-lib Go 引擎（13 个音源） |
+| music-kg | Docker 容器 | 不映射 | KuGouMusicApi 1.6.3 |
+| music-wy | Docker 容器 | 不映射 | NeteaseCloudMusicApi 4.34.1 |
+| music-kg-lite | Docker 容器 | 不映射 | KuGouMusicApi 1.6.3（platform=lite） |
 
-生产环境 Admin 和 API 共用 3200，5200 仅为本地开发端口。四个引擎通过 Docker 内部网络访问，不需要映射到宿主机。
+`web-admin` 不再合并进 `music-service` Docker 镜像，由宿主机直接托管并反向代理到 `music-service`（3200），5200 仅为本地开发端口。四个引擎通过 Docker 内部网络访问，不需要映射到宿主机。
 
 ## 2. 准备环境
 
@@ -32,44 +33,41 @@ docker ps --format '{{.Names}} {{.Ports}}'
 
 如 3200 已被占用，请参照第 6 节修改宿主机端口，不要停止其他项目。
 
-## 3. 上传项目源码
+## 3. Windows 一键打包并上传
 
-### 3.1 Windows 打包（PowerShell）
+### 3.1 Windows 一键打包（PowerShell）
 
 在本机项目根目录执行：
 
 ```powershell
-Set-Location 'E:\Projects\Git\music-service'
-git status --short
-git log -1 --oneline
-
-$revision = (git rev-parse --short HEAD).Trim()
-$archive = Join-Path $env:TEMP "music-service-$revision.tar.gz"
-git archive --format=tar.gz --output=$archive HEAD
-Get-FileHash $archive -Algorithm SHA256
+Set-Location 'E:\Projects\GIt\music-service'
+.\scripts\pack-docker.ps1
 ```
 
-git archive 仅包含当前已提交的 Git 文件；若有需要部署的未提交改动，请先检查并提交。正常情况下不包含真实 .env、node_modules、数据库、忽略的 docs/ 工作资料；upstream-sources/ 原版归档已纳入 Git，必须随项目一起上传。
+也可以直接执行 `node scripts/pack-docker.mjs`（支持 `--skip-build` 跳过前端重新编译、`--install` 强制重装前端依赖）。
 
-使用现有 SSH 客户端（例如 WinSCP），通过 SFTP 上传上述 tar.gz 到服务器 /tmp/。连接参数：192.168.9.18、22、root，选择本机已有 SSH 私钥。首次连接应核对服务器指纹。不要将私钥上传服务器或放入项目归档。
+脚本会自动构建 `admin` 并输出到 `E:\Projects\GIt\music-service\release\docker`，包含：
+- `web-admin/`：已打包的 Admin 静态页面（由原 `admin` 拆分并预编译，不再打入 Docker）
+- `server/`、`music-engine/`、`music-kg/`、`music-wy/`、`upstream-sources/`
+- `compose.yaml`、`Dockerfile`、`.dockerignore`、`.env.example`、`nginx.conf.example`、`部署说明.md`
 
-### 3.2 Linux 解压
+将整个 `release/docker` 目录通过 SFTP/SCP 上传到服务器 `/opt/music-service`（保留隐藏文件 `.env.example`、`.dockerignore`）。
 
-首次部署使用空目录，避免覆盖其他项目。将下面的 <revision> 替换为 Windows 输出的 Git 短提交号：
+Proxy-assisted deployment: see [PROXY-DEPLOY.md](deploy/PROXY-DEPLOY.md) in the source repository, or PROXY-DEPLOY.md in the release directory. The release contains dockerStart.sh.
+
+### 3.2 Linux 校验
+
+首次部署使用空目录，避免覆盖其他项目。上传后执行校验：
 
 ```bash
-mkdir -p /opt/music-service
 cd /opt/music-service
-tar -xzf /tmp/music-service-<revision>.tar.gz
 ls -la
 cd upstream-sources
 sha256sum -c SHA256SUMS
 cd ..
 ```
 
-注意：命令中的 <revision> 是占位符，必须先替换。已有部署使用第 8 节更新流程，不要直接覆盖现有配置。
-
-解压后应包含 compose.yaml、Dockerfile、.env.example、server/、admin/、music-engine/、music-kg/、music-wy/、upstream-sources/。全部源码校验应为 OK。
+目录中应包含 `compose.yaml`、`Dockerfile`、`.env.example`、`nginx.conf.example`、`web-admin/`、`server/`、`music-engine/`、`music-kg/`、`music-wy/`、`upstream-sources/`。全部源码校验应为 OK。
 
 ## 4. 创建生产环境配置
 
@@ -101,8 +99,10 @@ chmod 600 .env
 
 | 变量 | 说明 |
 | --- | --- |
-| MUSIC_SERVICE_BIND | 宿主机绑定地址；默认 127.0.0.1，此处设为服务器的 LAN IP |
+| MUSIC_SERVICE_BIND | 宿主机绑定地址；宿主机反代访问保持 `127.0.0.1`，需要直连容器端口时设为 LAN/ZeroTier IP |
 | PORT | Node 监听端口、Docker 映射端口和 Nacos 实例端口，默认 3200 |
+| TRUSTED_PROXIES | 宿主机 HTTPS 反向代理时建议设为 `loopback,linklocal,uniquelocal`，便于识别 `X-Forwarded-Proto` |
+| ADMIN_ORIGIN | 仅在管理端独立域名跨域访问时填写，同源反代时可保持默认 |
 | REG_TO_NACOS | 是否启用 Nacos 服务注册，默认 false。启用前修改 server/nacos-config.json |
 | MUSIC_GO_TOKEN | Go 内部 HTTP 调用密钥，至少 16 字符 |
 | MUSIC_ADMIN_TOKEN | 受保护的音乐管理操作密钥，至少 16 字符，不等于全站 Admin 登录密码 |
@@ -138,21 +138,28 @@ docker compose -p music-service up -d --build
 
 预期五个容器均处于运行状态，健康检查最终显示 healthy。初次启动可能短暂处于 starting 状态。
 
-## 6. 访问与验收
+## 6. 宿主机托管 web-admin、反代与验收
 
-| 页面 | 地址 |
+宿主机使用 Nginx 托管 `web-admin/` 静态文件，并将 `/api/v1/` 与 `/upstream-docs/` 反向代理到 Docker `music-service`（参考 `nginx.conf.example`）：
+- `root /opt/music-service/web-admin;`
+- `location /` 使用 `try_files $uri $uri/ /index.html;`（不要代理 `/api-docs`，它是前端路由）
+- `location /api/v1/` 与 `location /upstream-docs/` 均反代至 `http://127.0.0.1:3200`，并传递 `Host $http_host` 与 `X-Forwarded-Proto $scheme`
+
+配置完成后执行 `nginx -t && systemctl reload nginx`。
+
+| 页面 | 地址（宿主机反代入口） |
 | --- | --- |
-| Admin | http://192.168.9.18:3200/ |
-| 统一接口文档 | http://192.168.9.18:3200/api-docs |
-| 原版接口文档 | http://192.168.9.18:3200/upstream-api-docs |
-| KG 原版文档 | http://192.168.9.18:3200/upstream-docs/kg/docs/ |
-| WY 原版文档 | http://192.168.9.18:3200/upstream-docs/wy/docs/ |
-| KG Lite 原版文档 | http://192.168.9.18:3200/upstream-docs/kg-lite/docs/ |
+| Admin | http://192.168.9.18/ |
+| 统一接口文档 | http://192.168.9.18/api-docs |
+| 原版接口文档 | http://192.168.9.18/upstream-api-docs |
+| KG 原版文档 | http://192.168.9.18/upstream-docs/kg/docs/ |
+| WY 原版文档 | http://192.168.9.18/upstream-docs/wy/docs/ |
+| KG Lite 原版文档 | http://192.168.9.18/upstream-docs/kg-lite/docs/ |
 
-在服务器执行以下检查：
+在服务器执行以下检查（`BASE` 可先测 Docker 本机 `http://127.0.0.1:3200`，再测宿主机反代入口 `http://192.168.9.18`）：
 
 ```bash
-BASE=http://192.168.9.18:3200
+BASE=http://192.168.9.18
 curl -fsS "$BASE/api/v1/health"
 curl -fsS "$BASE/api/v1/lib/platform/list"
 curl -fsS "$BASE/api/v1/admin/music/engine/kg"
@@ -241,7 +248,7 @@ docker compose -p music-service up -d --build --no-deps music-kg-lite
 docker compose -p music-service up -d --build --no-deps music-wy
 ```
 
-仅更新 Node/Admin 时使用：
+仅更新 Node 服务端时使用（更新 `web-admin` 仅需替换宿主机静态目录）：
 
 ```bash
 docker compose -p music-service up -d --build --no-deps music-service
@@ -264,7 +271,7 @@ docker compose -p music-service up -d --build --no-deps music-service
 
 ## 10. 最短部署流程
 
-上传并解包已提交源码，按第 4 节生成 .env，然后：
+本机运行 `.\scripts\pack-docker.ps1` 生成 `release/docker`，上传至 `/opt/music-service`，按第 4 节生成 `.env`，然后：
 
 ```bash
 cd /opt/music-service
@@ -273,7 +280,7 @@ docker compose -p music-service up -d --build
 docker compose -p music-service ps
 ```
 
-浏览器访问 http://192.168.9.18:3200/ 。
+宿主机按 `nginx.conf.example` 配置托管 `/opt/music-service/web-admin` 并反代 `/api/v1/`、`/upstream-docs/` 到 `127.0.0.1:3200`，浏览器访问宿主机入口（如 `http://192.168.9.18/`）。
 
 本指南依据当前仓库配置编写，服务器 192.168.9.18 的实际端口、环境和 Docker 部署状态仍需手动确认。
 
