@@ -7,7 +7,7 @@ import { isPlatform } from '../../modules/music/platforms';
 import type { WyClient } from '../../modules/music/wy-client';
 import type { KgClient } from '../../modules/music/kg-client';
 import type { MusicEngineClient } from '../../modules/music/engine-client';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { createQqUserLoginRouter } from '../../modules/music/qq-user-login';
 
 const filters = z.object({
@@ -67,13 +67,9 @@ export function createMusicAdminRoutes(db: Database.Database, credentials: Crede
     respond(res, 200, 'success', 'Upstream reachable', null);
   });
   const sessions = new Map<string, { platform: string; key: string; loginType: string; expires: number; checking?: boolean }>();
-  function guard(req: express.Request) {
-    const provided = req.get('X-Music-Admin-Token') ?? '';
-    if (!adminToken || Buffer.byteLength(provided) !== Buffer.byteLength(adminToken) ||
-      !timingSafeEqual(Buffer.from(provided), Buffer.from(adminToken))) throw new ApiError(403, 'input', 'Music admin token required');
-  }
+
   router.post('/music/login/create', async (req, res) => {
-    guard(req);
+    if (!res.locals.adminAuthenticated) throw new ApiError(401, 'input', '请先登录');
     const { platform } = credentialTarget(req.body?.platform, 'lib');
     const loginType = req.body?.loginType ?? '';
     if (typeof loginType !== 'string' || !['', 'qq', 'wx'].includes(loginType)) throw new ApiError(400, 'input', 'Invalid login type');
@@ -87,7 +83,7 @@ export function createMusicAdminRoutes(db: Database.Database, credentials: Crede
     respond(res, 200, 'success', 'OK', { ...safe, sessionId: id });
   });
   router.post('/music/login/check', async (req, res) => {
-    guard(req);
+    if (!res.locals.adminAuthenticated) throw new ApiError(401, 'input', '请先登录');
     const id = req.body?.sessionId;
     const session = typeof id === 'string' ? sessions.get(id) : undefined;
     if (!session || session.expires <= Date.now()) throw new ApiError(400, 'input', 'Login session expired');

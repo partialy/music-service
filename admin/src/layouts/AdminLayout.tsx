@@ -19,11 +19,13 @@ import { SiteIcon } from '../components/SiteIcon';
 import { useSiteSettings } from '../site-settings/SiteSettingsContext';
 import { useMenus } from '../menus/MenuContext';
 import { renderMenuIcon, sortedMenus } from '../menus/menuUtils';
+import { useAdminAuth } from '../auth/AdminAuthGate';
 
 const { Header, Sider, Content, Footer } = Layout;
 
 export const AdminLayout: React.FC = () => {
   const { settings } = useSiteSettings();
+  const { username, logout } = useAdminAuth();
   const { items: menus, loading: menusLoading, error: menusError, reload: reloadMenus } = useMenus();
   const location = useLocation();
 
@@ -169,6 +171,7 @@ export const AdminLayout: React.FC = () => {
             />
             <Breadcrumb items={getBreadcrumbs()} />
           </Space>
+          <Space><span>{username}</span><Button size="small" onClick={() => void logout()}>退出登录</Button></Space>
 
 
         </Header>

@@ -14,6 +14,8 @@ const envSchema = z.object({
   MUSIC_GO_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
   MUSIC_GO_MAX_RESPONSE_BYTES: z.coerce.number().int().min(1024).max(134217728).default(33554432),
   MUSIC_ADMIN_TOKEN: z.string().min(16).optional(),
+  ADMIN_USERNAME: z.string().trim().min(1).max(128).default('admin'),
+  ADMIN_PASSWORD: z.preprocess(value => value === '' ? undefined : value, z.string().min(12).max(1024).optional()),
   HOST: z.string().default('127.0.0.1'),
   ADMIN_DIR: z.string().default(path.resolve(__dirname, '../../../admin/dist')),
   DATA_DIR: z.string().default(path.resolve(__dirname, '../../data')),
@@ -39,6 +41,8 @@ export type AppConfig = {
   musicGoTimeoutMs: number;
   musicGoMaxResponseBytes: number;
   musicAdminToken?: string;
+  adminUsername?: string;
+  adminPassword?: string;
   host: string;
   adminDir: string;
   upstreamTimeoutMs: number;
@@ -70,6 +74,8 @@ export function loadConfig(env = process.env): AppConfig {
     musicGoTimeoutMs: parsed.data.MUSIC_GO_TIMEOUT_MS,
     musicGoMaxResponseBytes: parsed.data.MUSIC_GO_MAX_RESPONSE_BYTES,
     musicAdminToken: parsed.data.MUSIC_ADMIN_TOKEN,
+    adminUsername: parsed.data.ADMIN_USERNAME,
+    adminPassword: parsed.data.ADMIN_PASSWORD,
     host: parsed.data.HOST,
     adminDir: path.resolve(parsed.data.ADMIN_DIR),
     upstreamTimeoutMs: parsed.data.UPSTREAM_TIMEOUT_MS,

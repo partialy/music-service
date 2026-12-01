@@ -17,6 +17,7 @@ import type { AppConfig } from './config/env';
 import { ApiError } from './api/api-error';
 import { ApiCode } from './api/codes';
 import { createAdminRoutes } from './api/admin/routes';
+import { createAdminAuth } from './api/admin/auth';
 import { createPublicRoutes } from './api/public-routes';
 import { SystemConfigService } from './services/system-config.service';
 import { requestLogMiddleware } from './middleware/request-log.middleware';
@@ -62,7 +63,9 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
   app.disable('x-powered-by');
   setRateLimitEnabled(config.nodeEnv !== 'development');
   if (config.trustedProxies) app.set('trust proxy', config.trustedProxies);
-  app.use(helmet());
+  const secureHeaders = helmet();
+  const httpHeaders = helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } });
+  app.use((req, res, next) => (req.secure ? secureHeaders : httpHeaders)(req, res, next));
   app.use('/upstream-docs', upstreamDocsRouter(config));
   app.get('/api/v1/health', (_req, res) => {
     const ready = services.status.isReady();
@@ -83,6 +86,7 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
     }
   }
   const adminCors = cors({
+    credentials: true,
     origin(origin, callback) {
       if (!origin || adminOrigins.has(origin)) return callback(null, true);
       callback(new ApiError(403, ApiCode.Failure, '跨域来源未被允许'));
@@ -107,6 +111,10 @@ export function createApp(config: AppConfig, services: AppServices, db: Database
   }
   app.use(express.json({ limit: '1mb' }));
   app.use('/api/v1/visits', requestRateLimit(60, 60_000));
+  const adminAuth = createAdminAuth({ username: config.adminUsername ?? 'admin', password: config.adminPassword,
+    serviceToken: config.musicAdminToken, production: config.nodeEnv === 'production' });
+  app.use('/api/v1/admin/auth', adminAuth.router);
+  app.use('/api/v1/admin', adminAuth.requireAdmin);
   app.use('/api/v1/admin', operationAuditMiddleware(services.operationLogs));
   const engine = new MusicEngineClient(config);
   app.use('/api/v1/lib', musicRouter(engine));

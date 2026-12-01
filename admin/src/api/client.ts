@@ -81,6 +81,7 @@ export async function request<TData>(
     response = await fetch(url, {
       method,
       headers,
+      credentials: options.requiresAuth === false && options.baseUrl ? 'same-origin' : 'include',
       body: rawBody ?? (body !== undefined ? JSON.stringify(body) : undefined),
       signal: options.signal,
     });
@@ -89,6 +90,7 @@ export async function request<TData>(
     throw new ApiNetworkError();
   }
 
+  if (response.status === 401 && !options.baseUrl) window.dispatchEvent(new Event('admin-session-expired'));
   let raw: unknown;
   try {
     raw = await response.json();
@@ -109,11 +111,12 @@ export async function downloadFile(endpoint: string, fallbackName: string, metho
   const url = `${getApiBaseUrl().replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}`;
   let response: Response;
   try {
-    response = await fetch(url, { method, headers });
+    response = await fetch(url, { method, headers, credentials: 'include' });
   } catch {
     throw new ApiNetworkError();
   }
 
+  if (response.status === 401) window.dispatchEvent(new Event('admin-session-expired'));
   if (!response.ok) {
     let raw: unknown;
     try {

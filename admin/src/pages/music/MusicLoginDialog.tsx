@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Input, Modal, QRCode, Select, Space, Typography } from 'antd';
+import { Alert, Button, Modal, QRCode, Select, Space, Typography } from 'antd';
 import { request } from '../../api/client';
 
 type Session = { sessionId: string; url?: string; image_url?: string };
@@ -9,7 +9,6 @@ const options = [
 ];
 
 export function MusicLoginDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [token, setToken] = useState('');
   const [platform, setPlatform] = useState('wy');
   const [loginType, setLoginType] = useState('qq');
   const [session, setSession] = useState<Session>();
@@ -20,7 +19,7 @@ export function MusicLoginDialog({ onClose, onSaved }: { onClose: () => void; on
     setBusy(true); setError('');
     try {
       const result = await request('/music/login/' + (check ? 'check' : 'create'), value => value, {
-        method: 'POST', headers: { 'X-Music-Admin-Token': token },
+        method: 'POST',
         body: check ? { sessionId: session?.sessionId } : { platform, loginType: platform === 'qq' ? loginType : '' },
       });
       if (!result.success) throw new Error(result.msg);
@@ -39,8 +38,7 @@ export function MusicLoginDialog({ onClose, onSaved }: { onClose: () => void; on
   const safeImage = image && /^(https:\/\/|data:image\/(?:png|jpeg|gif|webp);base64,)/i.test(image);
   return <Modal open title="扫码登录并保存托管凭据" footer={null} onCancel={onClose} destroyOnClose>
     <Space direction="vertical" style={{ width: '100%' }}>
-      <Alert type="info" showIcon message="登录仅用于授权账号，管理令牌不会保存在浏览器。扫码完成后点击检测状态。" />
-      <Input.Password value={token} autoComplete="off" placeholder="MUSIC_ADMIN_TOKEN" onChange={event => setToken(event.target.value)} />
+      <Alert type="info" showIcon message="使用当前管理会话授权，扫码完成后点击检测状态。" />
       <Select value={platform} options={options} style={{ width: '100%' }} disabled={busy || !!session} onChange={setPlatform} />
       {platform === 'qq' && <Select value={loginType} style={{ width: '100%' }} disabled={busy || !!session}
         options={[{ label: 'QQ', value: 'qq' }, { label: '微信', value: 'wx' }]} onChange={setLoginType} />}
@@ -51,8 +49,8 @@ export function MusicLoginDialog({ onClose, onSaved }: { onClose: () => void; on
         <Typography.Text>状态：{status}</Typography.Text>
       </>}
       <Space>
-        <Button type="primary" loading={busy} disabled={!token || !!session} onClick={() => void invoke(false)}>获取二维码</Button>
-        <Button loading={busy} disabled={!token || !session} onClick={() => void invoke(true)}>检测状态</Button>
+        <Button type="primary" loading={busy} disabled={!!session} onClick={() => void invoke(false)}>获取二维码</Button>
+        <Button loading={busy} disabled={!session} onClick={() => void invoke(true)}>检测状态</Button>
         {session && <Button disabled={busy} onClick={() => { setSession(undefined); setStatus(''); }}>重新扫码</Button>}
       </Space>
     </Space>

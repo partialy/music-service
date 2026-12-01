@@ -17,6 +17,7 @@ import { UploadSettingsPage } from '../pages/upload-settings/UploadSettingsPage'
 import { MusicOperationsPage } from '../pages/music/MusicOperationsPage';
 
 export const router = createBrowserRouter([
+  { path: '/login', element: <Navigate to="/" replace /> },
   {
     path: '/',
     element: <AdminLayout />,
