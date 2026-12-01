@@ -37,12 +37,17 @@ func TestContract(t *testing.T) {
 		if e == nil || e.new("") == nil {
 			t.Fatal(p)
 		}
+		if e.supports("song.lyric.qq") != (p.Source == "qq") {
+			t.Fatal("structured lyric action leaked to other platform", p)
+		}
 	}
 	cases := []struct {
 		body   string
 		status int
 	}{
 		{`{"platform":"missing","action":"song.search"}`, 400},
+		{`{"platform":"qq","action":"song.lyric.qq","params":{}}`, 400},
+		{`{"platform":"wy","action":"song.lyric.qq","params":{"song":{"id":"1","source":"netease"}}}`, 501},
 		{`{"platform":"wy","action":"song.search","params":{"keyword":""}}`, 400},
 		{`{"platform":"fivesing","action":"album.search","params":{"keyword":"x"}}`, 501},
 		{`{"platform":"wy","action":"song.parse","params":{"link":"http://127.0.0.1/"}}`, 400},

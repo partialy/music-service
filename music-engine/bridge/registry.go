@@ -66,6 +66,9 @@ func register(id, source string, newProvider func(string) provider.MusicProvider
 	if source == "jamendo" {
 		p.Experimental = []string{"playlist.search"}
 	}
+	if source == "qq" {
+		p.Actions = append(p.Actions, "song.lyric.qq")
+	}
 	if source == "kugou" {
 		p.Actions = append(p.Actions, "song.url.songinfo")
 	}

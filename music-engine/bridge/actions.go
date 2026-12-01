@@ -111,7 +111,7 @@ func run(e *entry, p provider.MusicProvider, action string, raw json.RawMessage)
 		if err := validateLink(e.Source, v.Link); err != nil {
 			return nil, err
 		}
-	case "song.url", "song.url.quality", "song.lyric", "song.url.songinfo":
+	case "song.url", "song.url.quality", "song.lyric", "song.lyric.qq", "song.url.songinfo":
 		if v.Song == nil || strings.TrimSpace(v.Song.ID) == "" || (v.Song.Source != "" && v.Song.Source != e.Source) {
 			return nil, bad("song with matching source and id required")
 		}
@@ -164,6 +164,12 @@ func run(e *entry, p provider.MusicProvider, action string, raw json.RawMessage)
 		return p.GetDownloadURL(v.Song)
 	case "song.lyric":
 		return p.GetLyrics(v.Song)
+	case "song.lyric.qq":
+		if q, ok := p.(*qq.QQ); ok {
+			v.Song.Source = "qq"
+			return q.GetStructuredLyrics(v.Song)
+		}
+		return nil, unsupported()
 	case "song.quality", "song.url.quality":
 		a, ok := p.(provider.AudioQualityProvider)
 		if !ok {
