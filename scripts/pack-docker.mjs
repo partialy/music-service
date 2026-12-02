@@ -141,8 +141,9 @@ cp -n .env.example .env
 
 编辑根目录 \`.env\`：
 
-- \`MUSIC_GO_TOKEN\`、\`MUSIC_ADMIN_TOKEN\`：分别填写独立随机字符串，每项至少 16 位。
+- \`MUSIC_GO_TOKEN\`：填写至少 16 位随机字符，与 Go 引擎共享内部鉴权。
 - \`COOKIE_ENCRYPTION_KEY\`：64 位十六进制字符（可运行 \`openssl rand -hex 32\` 生成）。
+- \`ADMIN_EMBED_ALLOW_ORIGINS\`：允许通过 iframe 内嵌管理面板与调用 \`/api/v1/admin/*\` 的父级 Origin 数组（如 \`["https://admin.example.com"]\`）。
 - \`MUSIC_SERVICE_BIND\`：仅由宿主机 Nginx 反代时保持 \`127.0.0.1\`；如需局域网 / ZeroTier 直连 \`3200\` 端口再改为对应网卡 IP。
 - \`TRUSTED_PROXIES\`：宿主机使用 HTTPS 反代时建议填写 \`loopback,linklocal,uniquelocal\`，以便后端识别 \`X-Forwarded-Proto\`。
 

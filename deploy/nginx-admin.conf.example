@@ -1,5 +1,7 @@
 # 宿主机托管 web-admin 并反向代理到 Docker music-service 示例配置
-# 使用前请将 server_name、root 路径与反代端口调整为实际部署值。
+# 注意：管理面板仅允许白名单站点通过 iframe 内嵌访问，浏览器直接打开将返回 403；
+# /api/v1/admin/* 无内置登录认证，务必由前置网关完成统一 Auth 后再放行！
+
 server {
     listen 80;
     server_name _;
@@ -8,10 +10,21 @@ server {
     root /opt/music-service/web-admin;
     index index.html;
 
-    # 上传文件上限，需不小于服务端上传设置
     client_max_body_size 50m;
 
-    # 统一接口与管理接口反代到 Docker music-service
+    # 1. 新一代简洁全量透传与托管代理前缀（/{kg,kg-lite,wy}/* 与 /proxy/*）
+    location ~ ^/(?:kg|kg-lite|wy|proxy|health)(?:/|$) {
+        proxy_pass http://127.0.0.1:3200;
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    # 2. 兼容 /api/v1/*（含 /api/v1/admin/*，请确保前置网关已校验 Auth）
     location /api/v1/ {
         proxy_pass http://127.0.0.1:3200;
         proxy_http_version 1.1;
@@ -22,7 +35,7 @@ server {
         proxy_read_timeout 60s;
     }
 
-    # 原版接口文档（iframe）反代到 Docker music-service
+    # 3. 原版接口文档（iframe）反代到 Docker music-service
     location /upstream-docs/ {
         proxy_pass http://127.0.0.1:3200;
         proxy_http_version 1.1;
@@ -32,15 +45,21 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    # 静态资源缓存
+    # 4. 静态资源缓存
     location /assets/ {
         expires 7d;
         add_header Cache-Control "public, immutable";
         try_files $uri =404;
     }
 
-    # 前端 SPA History 路由回退（包含 /api-docs、/upstream-api-docs 等前端页面）
+    # 5. 管理面板 HTML 入口：拦截浏览器顶层直接访问 + 下发白名单 frame-ancestors
+    # 请将下方 https://admin.example.com 替换为实际主系统白名单 Origin 列表（空格分隔）
     location / {
+        if ($http_sec_fetch_dest != "iframe") {
+            return 403;
+        }
+        add_header Content-Security-Policy "frame-ancestors https://admin.example.com;" always;
+        add_header Cache-Control "no-store" always;
         try_files $uri $uri/ /index.html;
     }
 }
