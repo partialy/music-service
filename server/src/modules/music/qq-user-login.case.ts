@@ -73,11 +73,11 @@ test('concurrent checks and cancelled in-flight result cannot deliver credential
   await assert.rejects(pending, /unavailable/);
 });
 
-test('internal route authenticates before invoking engine and never caches', async () => {
+test('internal route never caches and hides private upstream key', async () => {
   const f = fixture();
   f.advance(Date.now() - 1700000000000);
   const app = express();
-  app.use(express.json(), createQqUserLoginRouter(f.engine, 'synthetic-test-token'));
+  app.use(express.json(), createQqUserLoginRouter(f.engine));
   app.use((err: ApiError, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     res.status(err.status).json({ error: err.message });
   });
@@ -88,10 +88,7 @@ test('internal route authenticates before invoking engine and never caches', asy
     assert.ok(addr && typeof addr !== 'string');
     const url = 'http://127.0.0.1:' + addr.port + '/create';
     const body = JSON.stringify({owner, loginType:'qq'});
-    const denied = await fetch(url, {method:'POST',headers:{'Content-Type':'application/json'},body});
-    assert.equal(denied.status, 403);
-    assert.equal(f.calls.length, 0);
-    const allowed = await fetch(url, {method:'POST',headers:{'Content-Type':'application/json','X-Music-Admin-Token':'synthetic-test-token'},body});
+    const allowed = await fetch(url, {method:'POST',headers:{'Content-Type':'application/json'},body});
     assert.equal(allowed.status, 200);
     assert.equal(allowed.headers.get('cache-control'), 'private, no-store');
     assert.equal(f.calls.length, 1);

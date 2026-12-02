@@ -1,5 +1,5 @@
 import express from 'express';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { ApiError, respond } from '../../api/types';
 import { validateCookie } from '../platform-credentials/validate-cookie';
@@ -121,17 +121,12 @@ export class QqUserLoginSessions {
   }
 }
 
-/** Internal relay only. Reuse the existing service token, never forward it to clients. */
-export function createQqUserLoginRouter(engine: Engine, serviceToken?: string) {
+/** Internal relay only. Upstream gateway performs unified authentication. */
+export function createQqUserLoginRouter(engine: Engine) {
   const router = express.Router();
   const sessions = new QqUserLoginSessions(engine);
-  router.use((req, res, next) => {
+  router.use((_req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
-    const supplied = Buffer.from(req.get('X-Music-Admin-Token') ?? '');
-    const expected = Buffer.from(serviceToken ?? '');
-    if (expected.length < 16 || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
-      return next(new ApiError(403, 'input', 'Service token required'));
-    }
     next();
   });
   router.post('/create', async (req, res) => {

@@ -205,6 +205,7 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | 指定音质播放地址 | `POST` | `/api/v1/lib/song/url/quality` | 无需鉴权 | [查看文档](client/music-lib/song-url-quality.md) |
 | 可用音质 | `GET` | `/api/v1/lib/song/quality` | 无需鉴权 | [查看文档](client/music-lib/song-quality.md) |
 | 歌词 | `POST` | `/api/v1/lib/song/lyric` | 无需鉴权 | [查看文档](client/music-lib/song-lyric.md) |
+| QQ 结构化歌词 | `POST` | `/api/v1/lib/song/lyric/qq` | 无需鉴权 | [查看文档](client/music-lib/song-lyric-qq.md) |
 | 热门歌曲 | `GET` | `/api/v1/lib/song/hot` | 无需鉴权 | [查看文档](client/music-lib/song-hot.md) |
 | 歌单搜索 | `GET` | `/api/v1/lib/playlist/search` | 无需鉴权 | [查看文档](client/music-lib/playlist-search.md) |
 | 歌单曲目 | `GET` | `/api/v1/lib/playlist/tracks` | 无需鉴权 | [查看文档](client/music-lib/playlist-tracks.md) |
@@ -232,6 +233,7 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | 指定音质播放地址 | `POST` | `/api/v1/proxy/lib/song/url/quality` | 需托管凭据 | [查看文档](client/music-proxy/song-url-quality.md) |
 | 可用音质 | `GET` | `/api/v1/proxy/lib/song/quality` | 需托管凭据 | [查看文档](client/music-proxy/song-quality.md) |
 | 歌词 | `POST` | `/api/v1/proxy/lib/song/lyric` | 需托管凭据 | [查看文档](client/music-proxy/song-lyric.md) |
+| QQ 结构化歌词 | `POST` | `/api/v1/proxy/lib/song/lyric/qq` | 需托管凭据 | [查看文档](client/music-proxy/song-lyric-qq.md) |
 | 热门歌曲 | `GET` | `/api/v1/proxy/lib/song/hot` | 需托管凭据 | [查看文档](client/music-proxy/song-hot.md) |
 | 歌单搜索 | `GET` | `/api/v1/proxy/lib/playlist/search` | 需托管凭据 | [查看文档](client/music-proxy/playlist-search.md) |
 | 歌单曲目 | `GET` | `/api/v1/proxy/lib/playlist/tracks` | 需托管凭据 | [查看文档](client/music-proxy/playlist-tracks.md) |

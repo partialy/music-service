@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { ApiError } from '../api/api-error';
+import { ApiError } from '../api/types';
 import { ApiCode } from '../api/codes';
 
 export type ApiDocAudience = 'admin' | 'client';
@@ -54,11 +54,11 @@ export class ApiDocsService {
   private resolveSafeDocFile(docPath: string): string {
     const normalized = normalizeRelPath(docPath);
     if (!normalized.endsWith('.md') || normalized.includes('..') || path.isAbsolute(normalized)) {
-      throw new ApiError(400, ApiCode.ValidationError, '无效的文档路径', { fieldErrors: { docPath: ['文档路径无效'] } });
+      throw ApiError.validation('无效的文档路径', { fieldErrors: { docPath: ['文档路径无效'] } });
     }
     const target = path.resolve(this.docsRoot, normalized);
     if (!target.startsWith(`${this.docsRoot}${path.sep}`)) {
-      throw new ApiError(400, ApiCode.ValidationError, '无效的文档路径', { fieldErrors: { docPath: ['文档路径越界'] } });
+      throw ApiError.validation('无效的文档路径', { fieldErrors: { docPath: ['文档路径越界'] } });
     }
     return target;
   }
@@ -66,7 +66,7 @@ export class ApiDocsService {
   private readIndexFile(): string {
     const indexFile = path.join(this.docsRoot, 'index.md');
     if (!existsSync(indexFile)) {
-      throw new ApiError(404, ApiCode.NotFound, '接口文档索引不存在');
+      throw ApiError.notFound('接口文档索引不存在');
     }
     return readFileSync(indexFile, 'utf8');
   }
@@ -179,11 +179,11 @@ export class ApiDocsService {
     const parsed = this.parseIndex();
     const meta = parsed.byDocPath.get(normalized);
     if (!meta) {
-      throw new ApiError(404, ApiCode.NotFound, '接口文档不存在');
+      throw ApiError.notFound('接口文档不存在');
     }
     const filePath = this.resolveSafeDocFile(normalized);
     if (!existsSync(filePath)) {
-      throw new ApiError(404, ApiCode.NotFound, '接口文档文件不存在');
+      throw ApiError.notFound('接口文档文件不存在');
     }
     return { ...meta, content: readFileSync(filePath, 'utf8') };
   }

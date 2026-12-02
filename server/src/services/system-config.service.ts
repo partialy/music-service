@@ -1,137 +1,75 @@
-import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
 import { z } from 'zod';
-import { ApiError } from '../api/api-error';
-import { ApiCode } from '../api/codes';
 import { ConfigManager, SysConfigKey } from '../config/config-manager';
+import type { AppConfig } from '../config/env';
 
-export const logModeSchema = z.enum(['all', 'white_list', 'off']);
-const pathSchema = z.string().min(1).max(500).startsWith('/api/v1/').refine((path) => !/[?#\s]/.test(path));
-export const whitelistInputSchema = z.strictObject({
-  name: z.string().trim().max(80).optional(),
-  type: z.enum(['wildcard', 'exact']),
-  path: pathSchema,
-  remark: z.string().trim().max(500).optional(),
-}).superRefine((value, ctx) => {
-  if (value.type === 'wildcard' && (!value.path.endsWith('/**') || value.path.slice(0, -3).includes('*'))) {
-    ctx.addIssue({ code: 'custom', path: ['path'], message: '通配路径必须以 /** 结尾，且不能包含其他通配符' });
-  }
-  if (value.type === 'exact' && value.path.includes('*')) {
-    ctx.addIssue({ code: 'custom', path: ['path'], message: '精准路径不能包含通配符' });
-  }
-});
-export const systemConfigInputSchema = z.strictObject({
-  requestLogMode: logModeSchema,
+export const gatewayConfigInputSchema = z.strictObject({
   consoleLogEnabled: z.boolean(),
   consoleLogFormat: z.string().min(1).max(500),
+  logRetentionDays: z.number().int().min(1).max(365),
+  cacheEnabled: z.boolean(),
+  cacheStaticTtlSec: z.number().int().min(0).max(86400),
+  cacheSearchTtlSec: z.number().int().min(0).max(86400),
+  cachePlayUrlTtlSec: z.number().int().min(0).max(600),
+  cacheDefaultTtlSec: z.number().int().min(0).max(86400),
+  rateLimitEnabled: z.boolean(),
+  rateLimitMax: z.number().int().min(10).max(100000),
+  rateLimitWindowMs: z.number().int().min(1000).max(3600000),
 });
 
-export interface WhitelistRule {
-  id: string;
-  name: string;
-  type: 'wildcard' | 'exact';
-  path: string;
-  remark: string;
-  createdAt: string;
-  updatedAt: string;
+export type GatewayConfigData = z.infer<typeof gatewayConfigInputSchema>;
+
+function numOr(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
-export interface SystemConfigData {
-  requestLogMode: z.infer<typeof logModeSchema>;
-  requestLogWhitelist: WhitelistRule[];
-  consoleLogEnabled: boolean;
-  consoleLogFormat: string;
+function boolOr(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function strOr(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.length > 0 ? value : fallback;
 }
 
 export class SystemConfigService {
-  constructor(private readonly manager: ConfigManager, private readonly db: Database.Database) {
-    if (this.get().requestLogMode !== 'off') this.ensureLogTable();
-  }
+  constructor(
+    private readonly manager: ConfigManager,
+    private readonly envConfig?: Pick<AppConfig, 'cacheEnabled' | 'gatewayRateLimitMax' | 'gatewayRateLimitWindowMs'>,
+  ) {}
 
-  get(): SystemConfigData {
+  get(): GatewayConfigData {
     const config = this.manager.getSysConfig();
     return {
-      requestLogMode: logModeSchema.parse(config.get(SysConfigKey.RequestLogMode)),
-      requestLogWhitelist: this.getWhitelist(),
-      consoleLogEnabled: z.boolean().parse(config.get(SysConfigKey.ConsoleLogEnabled)),
-      consoleLogFormat: z.string().parse(config.get(SysConfigKey.ConsoleLogFormat)),
+      consoleLogEnabled: boolOr(config.get(SysConfigKey.ConsoleLogEnabled), true),
+      consoleLogFormat: strOr(
+        config.get(SysConfigKey.ConsoleLogFormat),
+        '[${time}] ${reqId} ${service} ${method} ${path} ${status} ${cache} ${duration}ms',
+      ),
+      logRetentionDays: numOr(config.get(SysConfigKey.LogRetentionDays), 14),
+      cacheEnabled: boolOr(config.get(SysConfigKey.CacheEnabled), this.envConfig?.cacheEnabled ?? true),
+      cacheStaticTtlSec: numOr(config.get(SysConfigKey.CacheStaticTtlSec), 900),
+      cacheSearchTtlSec: numOr(config.get(SysConfigKey.CacheSearchTtlSec), 300),
+      cachePlayUrlTtlSec: numOr(config.get(SysConfigKey.CachePlayUrlTtlSec), 0),
+      cacheDefaultTtlSec: numOr(config.get(SysConfigKey.CacheDefaultTtlSec), 60),
+      rateLimitEnabled: boolOr(config.get(SysConfigKey.RateLimitEnabled), true),
+      rateLimitMax: numOr(config.get(SysConfigKey.RateLimitMax), this.envConfig?.gatewayRateLimitMax ?? 300),
+      rateLimitWindowMs: numOr(config.get(SysConfigKey.RateLimitWindowMs), this.envConfig?.gatewayRateLimitWindowMs ?? 60000),
     };
   }
 
-  update(input: z.infer<typeof systemConfigInputSchema>): SystemConfigData {
-    if (input.requestLogMode !== 'off') this.ensureLogTable();
+  update(input: GatewayConfigData): GatewayConfigData {
     this.manager.setSysConfigs([
-      { key: SysConfigKey.RequestLogMode, name: '日志记录', value: input.requestLogMode },
-      { key: SysConfigKey.ConsoleLogEnabled, name: '日志输出', value: input.consoleLogEnabled },
-      { key: SysConfigKey.ConsoleLogFormat, name: '日志输出格式', value: input.consoleLogFormat },
+      { key: SysConfigKey.ConsoleLogEnabled, name: '控制台日志输出', value: input.consoleLogEnabled },
+      { key: SysConfigKey.ConsoleLogFormat, name: '控制台日志格式', value: input.consoleLogFormat },
+      { key: SysConfigKey.LogRetentionDays, name: '请求日志保留天数', value: input.logRetentionDays },
+      { key: SysConfigKey.CacheEnabled, name: '响应缓存开关', value: input.cacheEnabled },
+      { key: SysConfigKey.CacheStaticTtlSec, name: '准静态元数据缓存秒数', value: input.cacheStaticTtlSec },
+      { key: SysConfigKey.CacheSearchTtlSec, name: '搜索/详情缓存秒数', value: input.cacheSearchTtlSec },
+      { key: SysConfigKey.CachePlayUrlTtlSec, name: '播放地址缓存秒数', value: input.cachePlayUrlTtlSec },
+      { key: SysConfigKey.CacheDefaultTtlSec, name: '默认只读缓存秒数', value: input.cacheDefaultTtlSec },
+      { key: SysConfigKey.RateLimitEnabled, name: '公开入口限流开关', value: input.rateLimitEnabled },
+      { key: SysConfigKey.RateLimitMax, name: '限流窗口最大请求数', value: input.rateLimitMax },
+      { key: SysConfigKey.RateLimitWindowMs, name: '限流时间窗口毫秒', value: input.rateLimitWindowMs },
     ]);
     return this.get();
-  }
-
-  getWhitelist(): WhitelistRule[] {
-    return z.array(z.object({
-      id: z.string(), name: z.string(), type: z.enum(['wildcard', 'exact']),
-      path: z.string(), remark: z.string(), createdAt: z.string(), updatedAt: z.string(),
-    })).parse(this.manager.getSysConfig().get(SysConfigKey.RequestLogWhitelist));
-  }
-
-  createRule(input: z.infer<typeof whitelistInputSchema>): WhitelistRule {
-    const rules = this.getWhitelist();
-    let id: string;
-    do { id = randomUUID().replaceAll('-', '').slice(0, 8); } while (rules.some((rule) => rule.id === id));
-    const now = new Date().toISOString();
-    const rule: WhitelistRule = {
-      id, name: input.name || id, type: input.type, path: input.path,
-      remark: input.remark || '', createdAt: now, updatedAt: now,
-    };
-    this.saveWhitelist([...rules, rule]);
-    return rule;
-  }
-
-  updateRule(id: string, input: z.infer<typeof whitelistInputSchema>): WhitelistRule {
-    const rules = this.getWhitelist();
-    const index = rules.findIndex((rule) => rule.id === id);
-    if (index < 0) throw new ApiError(404, ApiCode.NotFound, '白名单规则不存在');
-    const current = rules[index]!;
-    const updated = {
-      ...current, name: input.name || current.name, type: input.type,
-      path: input.path, remark: input.remark || '', updatedAt: new Date().toISOString(),
-    };
-    rules[index] = updated;
-    this.saveWhitelist(rules);
-    return updated;
-  }
-
-  deleteRule(id: string): void {
-    const rules = this.getWhitelist();
-    const remaining = rules.filter((rule) => rule.id !== id);
-    if (remaining.length === rules.length) throw new ApiError(404, ApiCode.NotFound, '白名单规则不存在');
-    this.saveWhitelist(remaining);
-  }
-
-  private saveWhitelist(rules: WhitelistRule[]): void {
-    this.manager.setSysConfig(SysConfigKey.RequestLogWhitelist, '日志白名单', rules);
-  }
-
-  private ensureLogTable(): void {
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS request_log (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        uuid TEXT NOT NULL UNIQUE,
-        time TEXT NOT NULL,
-        method TEXT NOT NULL,
-        path TEXT NOT NULL,
-        url TEXT NOT NULL,
-        request_data TEXT,
-        response_data TEXT,
-        status INTEGER NOT NULL,
-        duration_ms INTEGER NOT NULL,
-        ip TEXT,
-        origin TEXT,
-        referer TEXT,
-        user_agent TEXT
-      );
-      CREATE INDEX IF NOT EXISTS idx_request_log_time ON request_log(time);
-    `);
   }
 }

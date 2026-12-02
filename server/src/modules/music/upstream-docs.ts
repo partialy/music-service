@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import express, { type Response } from 'express';
 import type { AppConfig } from '../../config/env';
+import { buildFrameAncestors } from '../../gateway/security/embed-guard';
 
 const docsifyRoot = path.dirname(require.resolve('docsify/package.json'));
 const assets = {
@@ -29,14 +30,15 @@ type Engine = keyof typeof specs;
 const prefix = '/upstream-docs/';
 const MAX_BYTES = 8 * 1024 * 1024;
 
-function htmlHeaders(res: Response, nonce: string) {
+function htmlHeaders(res: Response, nonce: string, allowOrigins: readonly string[]) {
+  const ancestors = buildFrameAncestors(allowOrigins, true);
+  res.removeHeader('X-Frame-Options');
   res.set('Content-Security-Policy', [
-    "default-src 'none'", "frame-ancestors 'self'", "sandbox allow-scripts",
+    "default-src 'none'", `frame-ancestors ${ancestors}`, "sandbox allow-scripts",
     "script-src 'nonce-" + nonce + "'", "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:", "font-src 'self' data:", "connect-src 'self'",
     "base-uri 'none'", "form-action 'none'", "object-src 'none'", "worker-src 'none'",
   ].join('; '));
-  res.set('X-Frame-Options', 'SAMEORIGIN');
   res.set('Referrer-Policy', 'no-referrer');
   res.type('html');
 }
@@ -46,8 +48,8 @@ function assetHeaders(res: Response, mime: string) {
   res.set('Cross-Origin-Resource-Policy', 'cross-origin');
   res.set('Content-Type', mime);
 }
-function errorPage(res: Response, status: number, title: string) {
-  htmlHeaders(res, randomBytes(16).toString('base64'));
+function errorPage(res: Response, status: number, title: string, allowOrigins: readonly string[]) {
+  htmlHeaders(res, randomBytes(16).toString('base64'), allowOrigins);
   res.status(status).send('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>原版文档</title><body style="font-family:sans-serif;padding:32px"><h2>' + title + '</h2><p>请确认对应子服务已启动，然后在管理端点击刷新。</p></body></html>');
 }
 async function readUpstream(url: string): Promise<Buffer> {
@@ -127,9 +129,9 @@ export function upstreamDocsRouter(config: AppConfig) {
       const isDocs = resource.startsWith('docs/');
       try {
         const html = (await readUpstream(url + (isDocs ? '/docs/index.html' : '/'))).toString('utf8');
-        htmlHeaders(res, nonce);
+        htmlHeaders(res, nonce, config.adminEmbedAllowOrigins);
         return res.send(isDocs ? docsHtml(html, engine, nonce) : homeHtml(html, engine));
-      } catch { return errorPage(res, 503, spec.title + ' 暂时不可用'); }
+      } catch { return errorPage(res, 503, spec.title + ' 暂时不可用', config.adminEmbedAllowOrigins); }
     }
     const files = spec.files as Record<string, string>;
     if (!Object.hasOwn(files, resource)) return res.status(404).type('text').send('Not found');
