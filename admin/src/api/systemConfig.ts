@@ -1,102 +1,174 @@
 import { request } from './client';
-import { parseNull } from './decoders';
 import type { ApiResponse } from './types';
 
-export type RequestLogMode = 'all' | 'white_list' | 'off';
-export type WhitelistRuleType = 'wildcard' | 'exact';
-
-export interface WhitelistRule {
-  id: string;
-  name: string;
-  type: WhitelistRuleType;
-  path: string;
-  remark: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface SystemConfig {
-  requestLogMode: RequestLogMode;
-  requestLogWhitelist: WhitelistRule[];
+export interface GatewayConfigData {
   consoleLogEnabled: boolean;
   consoleLogFormat: string;
+  logRetentionDays: number;
+  cacheEnabled: boolean;
+  cacheStaticTtlSec: number;
+  cacheSearchTtlSec: number;
+  cachePlayUrlTtlSec: number;
+  cacheDefaultTtlSec: number;
+  rateLimitEnabled: boolean;
+  rateLimitMax: number;
+  rateLimitWindowMs: number;
 }
 
-export type SystemConfigUpdate = Pick<
-  SystemConfig,
-  'requestLogMode' | 'consoleLogEnabled' | 'consoleLogFormat'
->;
+export interface EmbedConfigData {
+  allowOrigins: string[];
+  allowDirect: boolean;
+}
 
-export interface WhitelistRuleInput {
-  name?: string;
-  type: WhitelistRuleType;
+export interface ServiceGuardSnapshot {
+  service: string;
+  state: 'closed' | 'open' | 'half_open';
+  inFlight: number;
+  maxConcurrency: number;
+  consecutiveFailures: number;
+  openUntil: number | null;
+  totalRejected: number;
+}
+
+export interface ServiceHealthStatus {
+  id: 'kg' | 'kg-lite' | 'wy' | 'lib';
+  label: string;
+  protocol: 'http' | 'go-rpc';
+  available: boolean;
+  latencyMs: number | null;
+  checkedAt: number | null;
+  version: string;
+  upstream: string;
+  mountPrefixes: string[];
+  proxyPrefixes: string[];
+  guard?: ServiceGuardSnapshot;
+}
+
+export interface CacheStats {
+  entries: number;
+  maxEntries: number;
+  bytesUsed: number;
+  maxMemoryBytes: number;
+  hits: number;
+  misses: number;
+  evictions: number;
+  hitRate: number;
+  byService: Record<string, { entries: number; bytesUsed: number }>;
+}
+
+export interface GatewayOverview {
+  total: number;
+  succeeded: number;
+  failed: number;
+  inputErrors: number;
+  cancelled: number;
+  cacheHits: number;
+  cacheMisses: number;
+  cacheHitRate: number;
+  avgMs: number | null;
+  p95Ms: number | null;
+  errorRate: number;
+  successRate: number | null;
+  latencyBuckets: {
+    lt100: number;
+    lt300: number;
+    lt1000: number;
+    lt3000: number;
+    gte3000: number;
+  };
+  trend: Array<{
+    hour: number;
+    total: number;
+    succeeded: number;
+    failed: number;
+    cacheHits: number;
+    cacheMisses: number;
+  }>;
+  byService: Array<{
+    service: string;
+    total: number;
+    failed: number;
+    cacheHits: number;
+    cacheMisses: number;
+  }>;
+  topPaths: Array<{
+    service: string;
+    path: string;
+    count: number;
+    cacheHits: number;
+    avgMs: number;
+  }>;
+}
+
+export interface GatewayLogItem {
+  id: number;
+  req_id: string;
+  created_at: number;
+  service: string;
+  platform: string | null;
+  mode: string;
+  method: string;
   path: string;
-  remark?: string;
+  query_summary: string | null;
+  status: number;
+  outcome: string;
+  cache_status: 'HIT' | 'MISS' | 'BYPASS';
+  duration_ms: number;
+  upstream_ms: number | null;
+  client_ip: string | null;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+export interface GatewayLogPage {
+  list: GatewayLogItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
 }
 
-function parseRule(value: unknown): WhitelistRule {
-  if (!isRecord(value) || typeof value.id !== 'string' ||
-    typeof value.name !== 'string' ||
-    (value.type !== 'wildcard' && value.type !== 'exact') ||
-    typeof value.path !== 'string' || typeof value.remark !== 'string' ||
-    typeof value.createdAt !== 'string' || typeof value.updatedAt !== 'string') {
-    throw new Error('白名单规则响应格式异常');
-  }
-  return {
-    id: value.id,
-    name: value.name,
-    type: value.type,
-    path: value.path,
-    remark: value.remark,
-    createdAt: value.createdAt,
-    updatedAt: value.updatedAt,
-  };
+export function getEmbedConfig(signal?: AbortSignal): Promise<ApiResponse<EmbedConfigData>> {
+  return request('/embed-config', (v) => v as EmbedConfigData, { signal });
 }
 
-function parseRuleList(value: unknown): WhitelistRule[] {
-  if (!Array.isArray(value)) throw new Error('白名单列表响应格式异常');
-  return value.map(parseRule);
+export function getGatewayConfig(): Promise<ApiResponse<GatewayConfigData>> {
+  return request('/system-config', (v) => v as GatewayConfigData);
 }
 
-function parseSystemConfig(value: unknown): SystemConfig {
-  if (!isRecord(value) ||
-    (value.requestLogMode !== 'all' && value.requestLogMode !== 'white_list' && value.requestLogMode !== 'off') ||
-    typeof value.consoleLogEnabled !== 'boolean' ||
-    typeof value.consoleLogFormat !== 'string') {
-    throw new Error('系统配置响应格式异常');
-  }
-  return {
-    requestLogMode: value.requestLogMode,
-    requestLogWhitelist: parseRuleList(value.requestLogWhitelist),
-    consoleLogEnabled: value.consoleLogEnabled,
-    consoleLogFormat: value.consoleLogFormat,
-  };
+export function updateGatewayConfig(input: GatewayConfigData): Promise<ApiResponse<GatewayConfigData>> {
+  return request('/system-config', (v) => v as GatewayConfigData, { method: 'PUT', body: input });
 }
 
-export function getSystemConfig(): Promise<ApiResponse<SystemConfig>> {
-  return request('/system-config', parseSystemConfig);
+export function getServicesStatus(refresh = false): Promise<ApiResponse<ServiceHealthStatus[]>> {
+  return request(`/services/status${refresh ? '?refresh=1' : ''}`, (v) => v as ServiceHealthStatus[]);
 }
 
-export function updateSystemConfig(data: SystemConfigUpdate): Promise<ApiResponse<SystemConfig>> {
-  return request('/system-config', parseSystemConfig, { method: 'PUT', body: data });
+export function resetServiceCircuit(serviceId: string): Promise<ApiResponse<ServiceGuardSnapshot | null>> {
+  return request(`/services/${encodeURIComponent(serviceId)}/circuit/reset`, (v) => v as ServiceGuardSnapshot | null, {
+    method: 'POST',
+  });
 }
 
-export function getWhitelistRules(): Promise<ApiResponse<WhitelistRule[]>> {
-  return request('/system-config/whitelist', parseRuleList);
+export function getCacheStats(): Promise<ApiResponse<CacheStats>> {
+  return request('/cache/stats', (v) => v as CacheStats);
 }
 
-export function createWhitelistRule(data: WhitelistRuleInput): Promise<ApiResponse<WhitelistRule>> {
-  return request('/system-config/whitelist', parseRule, { method: 'POST', body: data });
+export function purgeCache(filter?: { service?: string; pathPrefix?: string }): Promise<ApiResponse<{ removed: number; stats: CacheStats }>> {
+  return request('/cache/purge', (v) => v as { removed: number; stats: CacheStats }, {
+    method: 'POST',
+    body: filter ?? {},
+  });
 }
 
-export function updateWhitelistRule(id: string, data: WhitelistRuleInput): Promise<ApiResponse<WhitelistRule>> {
-  return request(`/system-config/whitelist/${encodeURIComponent(id)}`, parseRule, { method: 'PUT', body: data });
+export function getGatewayOverview(params: URLSearchParams): Promise<ApiResponse<GatewayOverview>> {
+  return request(`/gateway/overview?${params.toString()}`, (v) => v as GatewayOverview);
 }
 
-export function deleteWhitelistRule(id: string): Promise<ApiResponse<null>> {
-  return request(`/system-config/whitelist/${encodeURIComponent(id)}`, parseNull, { method: 'DELETE' });
+export function getGatewayLogs(params: URLSearchParams): Promise<ApiResponse<GatewayLogPage>> {
+  return request(`/gateway/logs?${params.toString()}`, (v) => v as GatewayLogPage);
+}
+
+export function cleanupGatewayLogs(
+  input: { mode: 'all' } | { mode: 'keepLatest'; count: number } | { mode: 'beforeTime'; time: number },
+): Promise<ApiResponse<{ deleted: number }>> {
+  return request('/gateway/logs', (v) => v as { deleted: number }, { method: 'DELETE', body: input });
 }

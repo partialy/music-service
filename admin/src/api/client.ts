@@ -12,10 +12,6 @@ export function getApiBaseUrl(): string {
   return import.meta.env.VITE_API_BASE_URL || '/api/v1/admin';
 }
 
-export function getPublicApiBaseUrl(): string {
-  return getApiBaseUrl().replace(/\/admin\/?$/, '');
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -59,7 +55,6 @@ export interface RequestOptions {
   body?: unknown;
   rawBody?: BodyInit;
   contentType?: string;
-  requiresAuth?: boolean;
   headers?: Record<string, string>;
   signal?: AbortSignal;
   baseUrl?: string;
@@ -81,7 +76,7 @@ export async function request<TData>(
     response = await fetch(url, {
       method,
       headers,
-      credentials: options.requiresAuth === false && options.baseUrl ? 'same-origin' : 'include',
+      credentials: 'same-origin',
       body: rawBody ?? (body !== undefined ? JSON.stringify(body) : undefined),
       signal: options.signal,
     });
@@ -90,15 +85,13 @@ export async function request<TData>(
     throw new ApiNetworkError();
   }
 
-  if (response.status === 401 && !options.baseUrl) window.dispatchEvent(new Event('admin-session-expired'));
   let raw: unknown;
   try {
     raw = await response.json();
   } catch {
     throw new ApiNetworkError(`HTTP ${response.status} 响应不是合法 JSON`);
   }
-  const result = parseResponse(raw, parseData);
-  return result;
+  return parseResponse(raw, parseData);
 }
 
 export interface DownloadedFile {
@@ -107,16 +100,14 @@ export interface DownloadedFile {
 }
 
 export async function downloadFile(endpoint: string, fallbackName: string, method: 'GET' | 'POST' = 'GET'): Promise<DownloadedFile> {
-  const headers: Record<string, string> = {};
   const url = `${getApiBaseUrl().replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}`;
   let response: Response;
   try {
-    response = await fetch(url, { method, headers, credentials: 'include' });
+    response = await fetch(url, { method, credentials: 'same-origin' });
   } catch {
     throw new ApiNetworkError();
   }
 
-  if (response.status === 401) window.dispatchEvent(new Event('admin-session-expired'));
   if (!response.ok) {
     let raw: unknown;
     try {
