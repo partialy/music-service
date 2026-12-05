@@ -124,7 +124,7 @@ function buildDeployReadme(revision) {
 
 本目录由打包脚本从版本 \`${revision}\` 生成。
 
-- **Docker 服务**：仅包含后端 \`music-service\`（Node API、\`/upstream-docs\`）与 \`music-go\`、\`music-kg\`、\`music-kg-lite\`、\`music-wy\` 四个音乐引擎，**不再打包前端静态页**。
+- **Docker 服务**：仅包含后端 \`music-service\`（Node API、\`/upstream-docs\`）与 \`music-go\`、\`music-kg\`、\`music-kg-lite\`、\`music-wy\`、\`music-qq\` 五个音乐引擎，**不再打包前端静态页**。
 - **宿主机静态托管**：\`web-admin/\` 为已编译的 Admin 前端静态产物，直接由宿主机 Nginx / Caddy 等 Web 服务托管，并将 \`/api/v1/\` 与 \`/upstream-docs/\` 反向代理到 Docker \`music-service\`（默认 \`127.0.0.1:3200\`）。
 
 ## 1. 上传目录
@@ -262,6 +262,7 @@ function main() {
     (entry) => entry.isDirectory() && entry.name === 'node_modules',
   );
 
+  copyDirectory(path.join(ROOT_DIR, 'music-qq'), path.join(OUT_DIR, 'music-qq'));
   copyDirectory(path.join(ROOT_DIR, 'upstream-sources'), path.join(OUT_DIR, 'upstream-sources'));
   copyDirectory(ADMIN_DIST_DIR, path.join(OUT_DIR, 'web-admin'));
 

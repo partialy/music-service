@@ -13,7 +13,7 @@ server {
     client_max_body_size 50m;
 
     # 1. 新一代简洁全量透传与托管代理前缀（/{kg,kg-lite,wy}/* 与 /proxy/*）
-    location ~ ^/(?:kg|kg-lite|wy|proxy|health)(?:/|$) {
+    location ~ ^/(?:kg|kg-lite|wy|qq|proxy|health)(?:/|$) {
         proxy_pass http://127.0.0.1:3200;
         proxy_http_version 1.1;
         proxy_buffering off;

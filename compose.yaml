@@ -24,6 +24,8 @@ services:
       MUSIC_KG_LITE_TIMEOUT_MS: ${MUSIC_KG_LITE_TIMEOUT_MS:-30000}
       MUSIC_KG_URL: http://music-kg:3202
       MUSIC_KG_TIMEOUT_MS: ${MUSIC_KG_TIMEOUT_MS:-30000}
+      MUSIC_QQ_URL: http://music-qq:3205
+      MUSIC_QQ_TIMEOUT_MS: ${MUSIC_QQ_TIMEOUT_MS:-30000}
       MUSIC_GO_URL: http://music-go:3201
       MUSIC_GO_TOKEN: ${MUSIC_GO_TOKEN:?configure MUSIC_GO_TOKEN}
       MUSIC_GO_TIMEOUT_MS: ${MUSIC_GO_TIMEOUT_MS:-30000}
@@ -105,8 +107,30 @@ services:
       retries: 3
     networks:
       - music-network
+  music-qq:
+    build:
+      context: .
+      dockerfile: music-qq/Dockerfile
+    restart: unless-stopped
+    environment:
+      QQMUSIC_SERVER_HOST: 0.0.0.0
+      QQMUSIC_SERVER_PORT: 3205
+      QQMUSIC_SERVER_WORKERS: 1
+      QQMUSIC_CREDENTIAL_ENABLED: "false"
+      QQMUSIC_SECURITY_RATE_LIMIT_ENABLED: "false"
+      QQMUSIC_LOGGING_LEVEL: WARNING
+    volumes:
+      - music-qq-device:/app/web/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3205/', timeout=3).close()"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    networks:
+      - music-network
 networks:
   music-network:
     driver: bridge
 volumes:
   music-data:
+  music-qq-device:

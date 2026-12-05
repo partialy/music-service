@@ -19,3 +19,6 @@ SHA256SUMS 记录原始文件的校验值；在此目录 Linux 可执行 sha256s
 
 
 2026-11-30：music-lib 更新至 11 月 26 日 HEAD，修复网易云搜索 502；Go Module zip 校验与 Go checksum database 一致，全部现有补丁应用检查通过。旧版 zip/mod/info 和 SHA-256 保留供回滚。
+
+
+2026-12-05: QQMusicApi Python 0.9.0 (https://github.com/L-1124/QQMusicApi), GPL-3.0-or-later. 固定归档来自已实测的本地源码副本，原始 commit 尚未核实；SHA256SUMS 固定内容。不含虚拟环境、账号、运行数据。保留 LICENSE、README、锁文件及运行源码。

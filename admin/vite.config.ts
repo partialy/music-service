@@ -33,6 +33,7 @@ export default defineConfig(({ mode }) => {
         '/kg': { target, changeOrigin: false },
         '/kg-lite': { target, changeOrigin: false },
         '/wy': { target, changeOrigin: false },
+        '/qq': { target, changeOrigin: false },
         '/proxy': { target, changeOrigin: false },
       },
     },
