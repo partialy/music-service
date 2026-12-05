@@ -1,6 +1,6 @@
 # HTTPS 代理部署
 
-将完整 release/docker 上传至 Linux 服务器，保留原有 .env 和数据卷。首次部署请先复制 .env.example 为 .env 并配置。
+将完整 release/docker 上传至 Linux 服务器，保留原有 `.env`、`nacos-config.json` 和数据卷。首次部署请先复制 .env.example 为 .env 并配置。从旧版本升级时，在替换 server/ 前先执行 `cp -n server/nacos-config.json nacos-config.json`。脚本在根目录配置缺失时优先复制旧文件，其次使用模板。
 
 ```sh
 sh dockerStart.sh

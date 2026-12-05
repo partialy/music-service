@@ -15,7 +15,7 @@ const configSchema = z.object({
 });
 
 export async function registerToNacos(port: number): Promise<NacosRegister> {
-  const configPath = path.resolve(__dirname, '../nacos-config.json');
+  const configPath = path.resolve(__dirname, '../../nacos-config.json');
   const config = configSchema.parse(JSON.parse(await readFile(configPath, 'utf8')));
   const { NacosRegister: Registrar } = await import('../nacos-sdk/index.cjs');
   const registration = new Registrar({

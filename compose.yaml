@@ -33,6 +33,12 @@ services:
       COOKIE_ENCRYPTION_KEY: ${COOKIE_ENCRYPTION_KEY:?configure COOKIE_ENCRYPTION_KEY}
     volumes:
       - music-data:/app/data
+      - type: bind
+        source: ./nacos-config.json
+        target: /app/nacos-config.json
+        read_only: true
+        bind:
+          create_host_path: false
     networks:
       - music-network
   music-go:

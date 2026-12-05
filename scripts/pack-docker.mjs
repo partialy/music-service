@@ -8,6 +8,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(ROOT_DIR, 'release', 'docker');
+const NACOS_CONFIG = 'nacos-config.json';
+const NACOS_EXAMPLE = 'nacos-config.example.json';
 const ADMIN_DIR = path.join(ROOT_DIR, 'admin');
 const ADMIN_DIST_DIR = path.join(ADMIN_DIR, 'dist');
 
@@ -147,7 +149,9 @@ cp -n .env.example .env
 - \`MUSIC_SERVICE_BIND\`：仅由宿主机 Nginx 反代时保持 \`127.0.0.1\`；如需局域网 / ZeroTier 直连 \`3200\` 端口再改为对应网卡 IP。
 - \`TRUSTED_PROXIES\`：宿主机使用 HTTPS 反代时建议填写 \`loopback,linklocal,uniquelocal\`，以便后端识别 \`X-Forwarded-Proto\`。
 
-Nacos 配置位于 **\`server/nacos-config.json\`**，镜像构建时会复制到容器 \`/app/server/nacos-config.json\`。启用注册前将其中的样例服务名、地址和实例 IP 改为实际值，并在 \`.env\` 设置 \`REG_TO_NACOS=true\`。
+Nacos 读取部署根目录的 \`nacos-config.json\`，容器以只读方式挂载。首次部署可执行 \`cp -n nacos-config.example.json nacos-config.json\`，直接使用 Compose 前需完成此步。启用注册前填写服务名、Nacos 地址和实例 IP，并在 \`.env\` 设置 \`REG_TO_NACOS=true\`。
+
+从旧版本升级时，先执行 \`cp -n server/nacos-config.json nacos-config.json\` 再替换 \`server/\`。使用 \`dockerStart.sh\` 时，根目录文件缺失会优先复制旧配置，再尝试使用模板。升级包只需上传模板，部署目录保留自己的 \`nacos-config.json\`。
 
 ## 3. 构建与启动 Docker 后端
 
@@ -218,14 +222,22 @@ function main() {
   buildAdmin(options);
 
   console.log(`清理输出目录：${OUT_DIR}`);
-  // Keep local deployment configuration intact; never copy credentials from deploy/.
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  const existingNacosConfig = path.join(OUT_DIR, NACOS_CONFIG);
+  const legacyNacosConfig = path.join(OUT_DIR, 'server', NACOS_CONFIG);
+  if (!fs.existsSync(existingNacosConfig) && fs.existsSync(legacyNacosConfig)) {
+    const legacy = fs.readFileSync(legacyNacosConfig, 'utf8').replace(/\r\n/g, '\n');
+    const example = fs.readFileSync(path.join(ROOT_DIR, NACOS_EXAMPLE), 'utf8').replace(/\r\n/g, '\n');
+    if (legacy !== example) {
+      fs.copyFileSync(legacyNacosConfig, existingNacosConfig, fs.constants.COPYFILE_EXCL);
+    }
+  }
   for (const entry of fs.readdirSync(OUT_DIR)) {
-    if (entry === 'proxy-config.json') continue;
+    if (entry === 'proxy-config.json' || entry === NACOS_CONFIG) continue;
     fs.rmSync(path.join(OUT_DIR, entry), { recursive: true, force: true });
   }
 
-  const rootFiles = ['.dockerignore', '.env.example', 'compose.yaml', 'DEPLOYMENT.md', 'Dockerfile', 'README.md'];
+  const rootFiles = ['.dockerignore', '.env.example', 'compose.yaml', 'DEPLOYMENT.md', 'Dockerfile', 'README.md', NACOS_EXAMPLE];
   for (const fileName of rootFiles) {
     copyFileNormalized(path.join(ROOT_DIR, fileName), path.join(OUT_DIR, fileName));
   }
@@ -244,6 +256,7 @@ function main() {
     (entry) => {
       if (entry.isDirectory() && ['node_modules', 'dist', 'data'].includes(entry.name)) return true;
       if (entry.isFile() && (/^\.env(\..+)?$/.test(entry.name) && entry.name !== '.env.example')) return true;
+      if (entry.isFile() && entry.name === NACOS_CONFIG) return true;
       if (entry.isFile() && /\.db(-wal|-shm)?$/.test(entry.name)) return true;
       return false;
     },

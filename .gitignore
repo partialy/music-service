@@ -3,6 +3,8 @@
 **/dist/
 /data/
 /server/data/
+/nacos-config.json
+/server/nacos-config.json
 .env
 .env.*
 !.env.example

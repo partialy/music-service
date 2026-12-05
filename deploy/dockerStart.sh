@@ -111,6 +111,15 @@ for bin in docker dockerd systemctl python3 curl sha256sum flock mktemp stat cmp
 done
 [ -f compose.yaml ] && [ -f Dockerfile ] || die 'Run from the complete release/docker directory.'
 [ -f .env ] || die 'Missing .env. Copy .env.example and configure credentials first; existing .env is never overwritten.'
+if [ ! -e nacos-config.json ]; then
+    nacos_source=server/nacos-config.json
+    [ -f "$nacos_source" ] || nacos_source=nacos-config.example.json
+    [ -r "$nacos_source" ] || die 'Missing Nacos configuration and template.'
+    # The container runs as node and needs read access to the bind-mounted file.
+    (umask 022; set -C; cat "$nacos_source" > nacos-config.json) || die 'Cannot create nacos-config.json.'
+    printf 'Created nacos-config.json from %s.\n' "$nacos_source"
+fi
+[ -f nacos-config.json ] || die 'nacos-config.json must be a file.'
 [ "$(docker context show)" = default ] || die 'Use the local default Docker context.'
 case "${DOCKER_HOST:-unix:///var/run/docker.sock}" in unix:///var/run/docker.sock|unix:///run/docker.sock) ;; *) die 'Only local Docker socket is supported.' ;; esac
 [ -z "${DOCKER_CONTEXT:-}" ] || [ "$DOCKER_CONTEXT" = default ] || die 'Remote Docker context is not supported.'

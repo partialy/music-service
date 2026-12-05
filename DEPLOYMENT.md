@@ -103,7 +103,7 @@ chmod 600 .env
 | MUSIC_SERVICE_BIND | 宿主机绑定地址；宿主机反代访问保持 `127.0.0.1`，需要直连容器端口时设为 LAN/ZeroTier IP |
 | PORT | Node 监听端口、Docker 映射端口和 Nacos 实例端口，默认 3200 |
 | TRUSTED_PROXIES | 宿主机 HTTPS 反向代理时建议设为 `loopback,linklocal,uniquelocal`，便于识别 `X-Forwarded-Proto`，使会话 Cookie 带上 `Secure` |
-| REG_TO_NACOS | 是否启用 Nacos 服务注册，默认 false。启用前修改 server/nacos-config.json |
+| REG_TO_NACOS | 是否启用 Nacos 服务注册，默认 false。启用前填写部署根目录的 `nacos-config.json` |
 | MUSIC_GO_TOKEN | Go 内部 HTTP 调用密钥，至少 16 字符 |
 | MUSIC_ADMIN_TOKEN | 受保护的音乐管理操作密钥，至少 16 字符，不等于全站 Admin 登录密码 |
 | COOKIE_ENCRYPTION_KEY | Cookie 加密密钥，必须为 64 位十六进制字符 |
@@ -115,6 +115,8 @@ chmod 600 .env
 注意：COOKIE_ENCRYPTION_KEY 更换后旧数据库中的加密 Cookie 将无法正常读取。备份 .env 时应安全保管，不得提交 Git 或向外公开。容器内部引擎地址由 compose.yaml 自动配置，无需另行填写。
 
 **安全边界：** 当前 Admin 并非全站登录鉴权保护，MUSIC_ADMIN_TOKEN 不能替代网关认证。服务端不校验管理端跨域来源，也不强制 HTTPS 登录（会话 Cookie 的 `Secure` 仅在实际 HTTPS 请求下设置），边界防护由宿主机网关负责。仅在可信局域网试用，确保路由器没有端口转发、宿主机防火墙仅允许可信客户端。若需公网访问，应先配置可信 HTTPS 反向代理和访问认证，并限制管理端及托管代理接口。
+
+首次直接使用 Compose 前，执行 `cp -n nacos-config.example.json nacos-config.json`。使用 `dockerStart.sh` 时，脚本会在根目录配置缺失时优先复制旧的 `server/nacos-config.json`，其次使用模板。根目录的配置需对容器的 `node` 用户可读。修改配置后，可通过 `docker compose -p music-service up -d --force-recreate --no-deps music-service` 重新加载。
 
 ## 5. 构建和启动
 
@@ -204,7 +206,7 @@ docker compose -p music-service down
 
 ## 8. 数据备份与版本更新
 
-SQLite 数据位于主容器 /app/data，使用 Compose 命名卷 music-data（固定项目名下实际通常为 music-service_music-data）。更新前备份数据与 .env。下面为短暂停机的一致性备份方法：
+SQLite 数据位于主容器 /app/data，使用 Compose 命名卷 music-data（固定项目名下实际通常为 music-service_music-data）。更新前备份数据、`.env` 和 `nacos-config.json`。首次从旧版升级时，在替换 `server/` 之前，先在旧部署目录执行 `cp -n server/nacos-config.json nacos-config.json`。后续升级保留部署目录的实际配置，发布包只上传模板。下面为短暂停机的一致性备份方法：
 
 ```bash
 cd /opt/music-service
@@ -212,6 +214,7 @@ umask 077
 BACKUP="/opt/music-service-backups/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$BACKUP/data"
 cp .env "$BACKUP/.env"
+if [ -f nacos-config.json ]; then cp nacos-config.json "$BACKUP/"; fi
 CID=$(docker compose -p music-service ps -q music-service)
 # 必须先确认 CID 非空
 test -n "$CID" || exit 1
@@ -222,12 +225,13 @@ docker compose -p music-service up -d music-service
 
 确认备份成功后再升级。若复制失败，应先恢复主服务并检查备份，不要继续升级。备份目录包含敏感数据，应限制权限并额外保存到安全位置。
 
-推荐将新版本源码解压到独立版本目录（例如 /opt/music-service-releases/<revision>），从旧部署复制 .env，校验源码后使用相同的 Compose 项目名：
+推荐将新版本源码解压到独立版本目录（例如 /opt/music-service-releases/<revision>），从旧部署复制 `.env` 和 `nacos-config.json`，校验源码后使用相同的 Compose 项目名：
 
 ```bash
 # 将 NEW 改为已解压的实际新版本路径
 NEW=/opt/music-service-releases/NEW_REVISION
 cp /opt/music-service/.env "$NEW/.env"
+cp -n /opt/music-service/nacos-config.json "$NEW/nacos-config.json"
 chmod 600 "$NEW/.env"
 cd "$NEW"
 (cd upstream-sources && sha256sum -c SHA256SUMS)

@@ -3,7 +3,7 @@
 - `server/` 提供 Node API 及管理接口，`music-engine/` 承载 Go music-lib 音源，`music-kg/`、`music-wy/` 和 `music-qq/` 提供独立原生代理，`admin/` 为管理端前端源码。
 - `admin/` 静态页面不打包进 Docker 镜像（`Dockerfile` 仅构建和运行 `server/`）。生产发布通过一键打包脚本 `scripts/pack-docker.ps1`（或 `node scripts/pack-docker.mjs`）产出 `release/docker/`，其中已构建的前端静态产物位于 `release/docker/web-admin/`，由宿主机直接托管并反向代理 `/api/v1/` 与 `/upstream-docs/` 至 Docker `server`（参考 `deploy/nginx-admin.conf.example`）。
 - Docker 代理部署在重启 Docker 前检查上游连通性，PyPI 使用 QQ 锁定依赖 idna 的单包索引，避免下载全量索引。
-- Node 服务按 `REG_TO_NACOS` 开关决定是否读取 `server/nacos-config.json` 并注册到 Nacos。默认关闭，注册端口取 `PORT`。`server/nacos-sdk/` 复制自 `mix-api-cookie/src/nacos`，由服务启动和停机流程统一管理注册与注销。
+- Node 服务按 `REG_TO_NACOS` 开关决定是否读取根目录 `nacos-config.json` 并注册到 Nacos。Compose 只读挂载配置，发布提供 `nacos-config.example.json`，升级时保留根目录配置。默认关闭，注册端口取 `PORT`。`server/nacos-sdk/` 复制自 `mix-api-cookie/src/nacos`，由服务启动和停机流程统一管理注册与注销。
 - `sdk/` 是独立构建的 TypeScript 客户端包，供 PisaMusic yixi 等调用。`sdk/src/gateway/` 复用 `mix-api-cookie/src/SDK` 的签名与解密实现，更新网关协议时同步原 SDK 文件。
 - SDK 按音源目录组织，共用 `sdk/src/transport.ts` 的签名和响应处理。新增 Go 音源通过 `sdk/src/go-source.ts` 复用搜索、取链和音质接口。SDK 歌曲时长单位为毫秒，`playback` 保留原生取链字段。
 - 酷我、汽水、咪咕、QQ 音乐的三类搜索，千千的歌曲和专辑搜索，以及 5sing、哔哩哔哩的歌曲和歌单搜索支持 `page` 和 `limit`，服务端默认第 1 页、每页 10 条。千千歌单搜索因上游返回 `23001` 暂未开放。构建时运行 `music-engine/prepare-upstream.sh` 将 `music-engine/patches/` 应用到 Go vendor 副本。

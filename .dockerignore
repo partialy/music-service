@@ -10,6 +10,8 @@ sdk
 .env
 .env.*
 !server/.env.example
+nacos-config.json
+server/nacos-config.json
 music-kg/upstream
 music-engine/vendor
 
