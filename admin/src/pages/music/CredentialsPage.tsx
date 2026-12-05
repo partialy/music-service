@@ -25,6 +25,7 @@ const cookieTargets = [
   { label: 'KG · 酷狗 JS', value: 'kg' },
   { label: 'WY · 网易云 JS', value: 'wy' },
   { label: 'KG Lite · 酷狗概念版', value: 'kg-lite' },
+  { label: 'QQ · QQ 音乐 Python', value: 'qq' },
   ...platformOptions.map((p) => ({ label: `lib-${p.value} · Go ${p.label}`, value: `lib-${p.value}` })),
 ];
 
@@ -224,7 +225,7 @@ export function CredentialsPage() {
               {
                 title: '操作',
                 render: (_, r: CookieRow) => {
-                  const targetService = r.adapter === 'kg' || r.adapter === 'kg-lite' || r.adapter === 'wy' ? r.adapter : 'lib';
+                  const targetService = r.adapter === 'kg' || r.adapter === 'kg-lite' || r.adapter === 'wy' || r.adapter === 'qq' ? r.adapter : 'lib';
                   return (
                     <Space>
                       <Button

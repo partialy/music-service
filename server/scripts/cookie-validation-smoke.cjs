@@ -15,6 +15,8 @@ const accepted = [
   ['a=; b=%E4%B8%AD','kg-lite','a=; b=%E4%B8%AD'],
   ['token="abc=="','lib-kg','token="abc=="'],
   ['name=x&y=z','lib-qq','name=x&y=z'],
+  ['uin=123; qm_keyst=abc','qq','uin=123; qm_keyst=abc'],
+  ['musicid=123; musickey=abc','qq','musicid=123; musickey=abc'],
   ['access_token=abc==&market=CN','lib-spotify','access_token=abc==; market=CN'],
   ['{"access_token":"abc==","market":"CN"}','lib-spotify','{"access_token":"abc==","market":"CN"}'],
   ['media-user-token=abc; storefront=cn','lib-apple','media-user-token=abc; storefront=cn'],
@@ -22,7 +24,7 @@ const accepted = [
 ];
 for (const [input,target,expected] of accepted) assert.deepEqual(validateCookie(input,target),{ok:true,value:expected});
 const rejected = [
-  ['','kg'],['  ','kg'],['token','kg'],['=abc','kg'],['a=1;;b=2','kg'],['a=1; ;b=2','kg'],
+  ['uin=123','qq'],['musicid=123; musickey=abc; uin=456','qq'],['','kg'],['  ','kg'],['token','kg'],['=abc','kg'],['a=1;;b=2','kg'],['a=1; ;b=2','kg'],
   ['a=1;;','kg'],[';a=1','kg'],[';','kg'],['a=1; a=2','kg'],['a b=1','kg'],
   ['a=1 b=2','kg'],['a=1, b=2','kg'],['a="unterminated','kg'],['a=1\\2','kg'],['a=1；b=2','kg'],
   ['a＝1','kg'],['a=1\r\nX-Header: injection','kg'],['a=1\tb=2','kg'],

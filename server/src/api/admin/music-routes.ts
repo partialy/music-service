@@ -27,7 +27,7 @@ export interface MusicAdminDeps {
 }
 
 const purgeCacheSchema = z.strictObject({
-  service: z.enum(['kg', 'kg-lite', 'wy', 'lib']).optional(),
+  service: z.enum(['kg', 'kg-lite', 'wy', 'qq', 'lib']).optional(),
   pathPrefix: z.string().trim().min(1).max(200).optional(),
 }).optional();
 
@@ -62,10 +62,10 @@ export function createMusicAdminRoutes(deps: MusicAdminDeps) {
   });
   router.post('/credentials/:platform/test', async (req, res) => {
     const { platform, adapter } = credentialTarget(req.params.platform, req.query.adapter);
-    if (adapter === 'wy' || adapter === 'kg' || adapter === 'kg-lite') {
+    if (adapter === 'wy' || adapter === 'kg' || adapter === 'kg-lite' || adapter === 'qq') {
       const svc = services.find((s) => s.id === adapter);
       if (!svc) throw new ApiError(503, 'server', `${adapter.toUpperCase()} engine unavailable`);
-      const credential = credentials.readRaw(adapter === 'wy' ? 'wy' : 'kg', adapter, true);
+      const credential = credentials.readRaw(platform, adapter, true);
       await testHttpServiceCredential(svc, credential, config.musicGoMaxResponseBytes);
       return respond(res, 200, 'success', 'Upstream reachable', null);
     }
@@ -85,6 +85,14 @@ export function createMusicAdminRoutes(deps: MusicAdminDeps) {
     if (!services.some((s) => s.id === id)) throw ApiError.notFound('未知子服务');
     guards.reset(id);
     respond(res, 200, 'success', '熔断状态已重置', guards.snapshot(id) ?? null);
+  });
+  router.get('/music/engine/qq', async (_req, res) => {
+    const status = await healthMonitor.getStatus('qq');
+    respond(res, 200, 'success', 'OK', {
+      available: status?.available ?? false,
+      version: status?.version ?? '0.9.0',
+      upstream: status?.upstream ?? '',
+    });
   });
   router.get('/music/engine/wy', async (_req, res) => {
     const status = await healthMonitor.getStatus('wy');
@@ -211,7 +219,8 @@ function credentialTarget(platform: unknown, requestedAdapter: unknown) {
     (requestedAdapter !== undefined &&
       requestedAdapter !== 'lib' &&
       !(platform === 'kg' && (requestedAdapter === 'kg' || requestedAdapter === 'kg-lite')) &&
-      !(platform === 'wy' && requestedAdapter === 'wy'))
+      !(platform === 'wy' && requestedAdapter === 'wy') &&
+      !(platform === 'qq' && requestedAdapter === 'qq'))
   ) {
     throw new ApiError(400, 'input', 'Unknown platform or adapter');
   }

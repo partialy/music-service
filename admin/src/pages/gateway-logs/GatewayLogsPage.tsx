@@ -128,7 +128,7 @@ export function GatewayLogsPage() {
             value={service}
             onChange={(v) => { setService(v); setPage(1); }}
             style={{ width: 120 }}
-            options={['kg', 'kg-lite', 'wy', 'lib'].map((v) => ({ value: v, label: v }))}
+            options={['kg', 'kg-lite', 'wy', 'qq', 'lib'].map((v) => ({ value: v, label: v }))}
           />
           <Select
             allowClear

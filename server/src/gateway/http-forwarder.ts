@@ -476,7 +476,7 @@ export async function testHttpServiceCredential(
   if (service.testQuery) {
     url.search = new URLSearchParams(service.testQuery).toString();
   }
-  const normalizedCookie = Object.entries(cookieMap(credential)).map(([k, v]) => `${k}=${v}`).join('; ');
+  const normalizedCookie = service.id === 'qq' ? normalizeQqCredential(credential, true) : Object.entries(cookieMap(credential)).map(([k, v]) => `${k}=${v}`).join('; ');
   if (credential && !normalizedCookie) {
     throw new ApiError(400, 'input', `Invalid ${service.id.toUpperCase()} Cookie`);
   }
@@ -498,6 +498,26 @@ export async function testHttpServiceCredential(
   }
   if (containsLeakedSecret(parsed, extractCredentialSecrets(normalizedCookie))) {
     throw new ApiError(502, 'upstream', `Unsafe ${service.id.toUpperCase()} response`);
+  }
+  if (service.id === 'qq') {
+    // QQMusicApi 0.9.0 wraps a boolean: true (expired) => code 0,
+    // false (not expired) => code -1 / 操作失败. Do not alter native responses.
+    if (parsed.code === 0 && parsed.data === null) {
+      throw new ApiError(400, 'credentials', 'QQ 登录凭据已过期，请重新登录');
+    }
+    if (parsed.code !== -1 || parsed.msg !== '操作失败' || parsed.data !== null) {
+      throw new ApiError(502, 'upstream', 'QQ 登录状态暂无法确认');
+    }
+    const vipUrl = new URL(service.baseUrl);
+    vipUrl.pathname = vipUrl.pathname.replace(/\/$/, '') + '/user/get_vip_info';
+    const vip = await fetchBufferedUpstream(vipUrl, 'GET', headers, Buffer.alloc(0), service.timeoutMs, maxResponseBytes);
+    let body: { code?: unknown; data?: unknown };
+    try { body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(vip.body)); }
+    catch { throw new ApiError(502, 'upstream', 'QQ 会员响应无效'); }
+    if (vip.status !== 200 || body?.code !== 0 || !body.data || typeof body.data !== 'object') {
+      throw new ApiError(502, 'upstream', 'QQ 会员状态暂无法确认');
+    }
+    return;
   }
   if (service.id === 'wy' && parsed?.code !== 200) {
     throw new ApiError(502, 'upstream', 'WY search failed');

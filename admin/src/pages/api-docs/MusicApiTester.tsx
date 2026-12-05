@@ -11,6 +11,10 @@ interface TestResponse {
 }
 
 export function canTryMusic(doc: ApiDocDetail): boolean {
+  // QQ private APIs require explicitly provided personal Cookie; no admin shared credentials.
+  if (/^\/api\/v1\/(?:proxy\/)?qq\//.test(doc.path)) {
+    return doc.method === 'GET' && /^\/api\/v1\/qq\/search\/(?:complete|general_search|get_hotkey|quick_search|search_by_type)$/.test(doc.path);
+  }
   if (/^\/api\/v1\/wy\/(?:user\/playlist|song\/url(?:\/v1)?)$/.test(doc.path)) return false;
   if (/^\/api\/v1\/(?:kg|kg-lite)\/(?:user\/playlist|playlist\/track\/all\/new|song\/url)$/.test(doc.path)) return false;
   return ['GET', 'POST'].includes(doc.method) && /^client\/music-(lib|kg|kg-lite|wy|proxy)\//.test(doc.docPath) &&

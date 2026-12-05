@@ -56,6 +56,7 @@ export function createApp(config: AppConfig, appServices: AppServices, db: Datab
 
   // 原版子服务 Docsify 文档路由
   app.use('/upstream-docs', upstreamDocsRouter(config));
+  app.get(['/qq/swagger', '/qq/docs', '/qq/redoc', '/api/v1/qq/swagger', '/api/v1/qq/docs', '/api/v1/qq/redoc'], (_req, res) => res.redirect(308, '/upstream-docs/qq/docs/'));
 
   // 健康检查
   app.get(['/health', '/api/v1/health'], (_req, res) => {

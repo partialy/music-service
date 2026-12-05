@@ -19,6 +19,7 @@ const SERVICE_OPTIONS = [
   { value: 'kg', label: 'kg (酷狗 JS)' },
   { value: 'kg-lite', label: 'kg-lite (酷狗概念版)' },
   { value: 'wy', label: 'wy (网易云 JS)' },
+  { value: 'qq', label: 'qq (QQ 音乐 Python)' },
   { value: 'lib', label: 'lib (Go 引擎)' },
 ];
 

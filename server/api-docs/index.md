@@ -2,11 +2,11 @@
 
 ## 通用约定
 
-Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。KG、KG Lite、WY 使用通用原生代理，目录中的单独接口仅为常用示例，其他原版接口无需登记；Cookie、响应和特殊处理规则见 [JS 通用代理约定](client/music-js/README.md)。
+Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。KG、KG Lite、WY 使用通用原生代理，QQ Python 使用 [独立原生接口](client/music-qq/README.md)，目录中的单独接口仅为常用示例，其他原版接口无需登记；Cookie、响应和特殊处理规则见 [JS 通用代理约定](client/music-js/README.md)。
 
-- 所有 JSON API 使用 `/api/v1` 前缀。管理接口位于 `/api/v1/admin`。
+- 通用 JSON API 使用 `/api/v1` 前缀。管理接口位于 `/api/v1/admin`。
 - 部署侧网关可处理鉴权。
-- JSON 返回 `{ code, msg, data, success }`。成功为 `0`，失败为 `-1`。
+- 除 QQ Python 四套原生路径及 raw 代理外，统一 JSON 返回 `{ code, msg, data, success }`。QQ Python 保留上游 HTTP 状态及 `code/msg/data`，不新增 success；网关自身错误仍用统一结构。
 - 管理接口分页使用 `offset` 和 `limit`；音乐原生分页使用 `page` 和 `limit`，搜索不提供虚构分页。
 
 - 音乐接口的 `data` 保留上游返回。业务失败时查看 `success` 和 `msg`，HTTP 200 也可能包含业务失败。
@@ -146,6 +146,7 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | :--- | :--- | :--- | :--- | :--- |
 | KG 引擎状态 | GET | /api/v1/admin/music/engine/kg | 网关 | [查看文档](admin/music/music-engine-kg.md) |
 | KG Lite 引擎状态 | GET | /api/v1/admin/music/engine/kg-lite | 网关 | [查看文档](admin/music/music-engine-kg-lite.md) |
+| QQ Python 引擎状态 | GET | /api/v1/admin/music/engine/qq | 网关 | [查看文档](admin/music/music-engine-qq.md) |
 
 ### WY 引擎管理（admin/music）
 
@@ -482,3 +483,15 @@ Go 原生数据模型见 [music-lib 模型约定](client/music-lib/README.md)。
 | 歌曲评论 | GET | /api/v1/proxy/kg-lite/comment/music | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-comment-music.md) |
 | 专辑评论 | GET | /api/v1/proxy/kg-lite/comment/album | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-comment-album.md) |
 | 歌单评论 | GET | /api/v1/proxy/kg-lite/comment/playlist | 调用者或 KG Lite 托管凭据 | [查看文档](client/music-proxy/kg-lite-comment-playlist.md) |
+
+
+### QQ Python 原生接口（client/music-qq）
+
+| 接口名称 | 方法 | 路径 | 鉴权 | 文档 |
+| :--- | :--- | :--- | :--- | :--- |
+| 登录过期检查 | GET | /api/v1/qq/login/check_expired | 本人 Cookie | [查看文档](client/music-qq/check-expired.md) |
+| VIP 详情 | GET | /api/v1/qq/user/get_vip_info | 本人 Cookie | [查看文档](client/music-qq/vip-info.md) |
+| 用户主页 | GET | /api/v1/qq/user/:euin/homepage | 本人 Cookie | [查看文档](client/music-qq/homepage.md) |
+| 歌曲搜索 | GET | /api/v1/qq/search/search_by_type | 可匿名 | [查看文档](client/music-qq/search.md) |
+| 自建歌单 | GET | /api/v1/qq/user/:uin/created_songlists | 本人 Cookie | [查看文档](client/music-qq/songlists.md) |
+| 歌曲地址 | GET | /api/v1/qq/song/:mid/url | 本人授权 | [查看文档](client/music-qq/song-url.md) |

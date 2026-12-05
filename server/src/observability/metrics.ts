@@ -7,8 +7,8 @@ const HOUR_MS = 3_600_000;
 export const metricsFilterSchema = z.object({
   from: z.coerce.number().int().nonnegative().optional(),
   to: z.coerce.number().int().nonnegative().optional(),
-  service: z.enum(['kg', 'kg-lite', 'lib', 'wy']).optional(),
-  module: z.enum(['kg', 'kg-lite', 'lib', 'wy']).optional(),
+  service: z.enum(['kg', 'kg-lite', 'lib', 'wy', 'qq']).optional(),
+  module: z.enum(['kg', 'kg-lite', 'lib', 'wy', 'qq']).optional(),
   platform: z.string().max(32).optional(),
   mode: z.enum(['direct', 'proxy']).optional(),
   cacheStatus: z.enum(['HIT', 'MISS', 'BYPASS']).optional(),

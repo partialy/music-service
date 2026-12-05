@@ -31,7 +31,7 @@ export interface ServiceGuardSnapshot {
 }
 
 export interface ServiceHealthStatus {
-  id: 'kg' | 'kg-lite' | 'wy' | 'lib';
+  id: 'kg' | 'kg-lite' | 'wy' | 'qq' | 'lib';
   label: string;
   protocol: 'http' | 'go-rpc';
   available: boolean;

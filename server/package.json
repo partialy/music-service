@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "start": "node dist/index.js",
-    "smoke": "npm run build && node scripts/smoke.cjs && node scripts/go-bridge-smoke.cjs && node scripts/kg-bridge-smoke.cjs && node scripts/wy-bridge-smoke.cjs && node scripts/upstream-docs-smoke.cjs && node scripts/dashboard-success-smoke.cjs && node scripts/js-proxy-smoke.cjs && node scripts/cookie-validation-smoke.cjs && node scripts/gateway-smoke.cjs"
+    "smoke": "npm run build && node scripts/smoke.cjs && node scripts/go-bridge-smoke.cjs && node scripts/kg-bridge-smoke.cjs && node scripts/wy-bridge-smoke.cjs && node scripts/upstream-docs-smoke.cjs && node scripts/dashboard-success-smoke.cjs && node scripts/js-proxy-smoke.cjs && node scripts/cookie-validation-smoke.cjs && node scripts/gateway-smoke.cjs && node scripts/qq-proxy-smoke.cjs"
   },
   "dependencies": {
     "better-sqlite3": "^12.6.2",
@@ -20,6 +20,7 @@
     "express": "^5.2.1",
     "helmet": "^8.3.0",
     "nacos": "2.6.0",
+    "swagger-ui-dist": "5.36.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {

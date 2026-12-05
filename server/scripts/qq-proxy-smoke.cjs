@@ -29,6 +29,7 @@ async function main() {
     calls.push({ url: req.url, method: req.method, cookie: req.headers.cookie, auth: req.headers.authorization, body: Buffer.concat(chunks).toString() });
     res.setHeader('Content-Type', 'application/json');
     const path = new URL(req.url, 'http://localhost').pathname;
+    if (path === '/openapi.json') return res.end('{"openapi":"3.1.0","info":{"title":"QQ","version":"0.9.0"},"paths":{"/user/get_vip_info":{"get":{}}}}');
     if (path === '/login/check_expired') return res.end('{"code":-1,"msg":"操作失败","data":null}');
     if (path === '/user/get_vip_info') return res.end('{"code":0,"msg":"ok","data":{"svip":1}}');
     if (path === '/fail') {res.statusCode=422; return res.end('{"code":-1,"msg":"bad","data":null}');}
@@ -75,6 +76,21 @@ async function main() {
     const failed=await fetch(root+'/api/v1/qq/fail',{headers:{Cookie:raw}});assert.equal(failed.status,422);assert.deepEqual(await failed.json(),{code:-1,msg:'bad',data:null});
     const cookies=await fetch(root+'/qq/cookie-test',{headers:{Cookie:raw}});assert.equal(cookies.headers.getSetCookie().length,2);assert.ok(cookies.headers.getSetCookie().every(x=>x.includes('Path=/qq/')));
     const proxyCookies=await fetch(root+'/proxy/qq/cookie-test',{headers:{Cookie:raw}});assert.equal(proxyCookies.headers.getSetCookie().length,0);
+    const adminSave=await fetch(root+'/api/v1/admin/credentials/qq?adapter=qq',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({cookie:raw})});
+    assert.equal(adminSave.status,200);
+    assert.equal((await fetch(root+'/api/v1/admin/credentials/qq/test?adapter=qq',{method:'POST'})).status,200);
+    const libSave=await fetch(root+'/api/v1/admin/credentials/qq?adapter=lib',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({cookie:'uin=42; qm_keyst=other-lib-key'})});
+    assert.equal(libSave.status,200);
+    assert.equal(creds.readRaw('qq','qq',true),raw);
+    assert.equal(creds.readRaw('qq','lib',true),'uin=42; qm_keyst=other-lib-key');
+    const status=await (await fetch(root+'/api/v1/admin/music/engine/qq')).json();assert.equal(status.data.available,true);
+    assert.equal((await fetch(root+'/api/v1/admin/cache/purge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service:'qq'})})).status,200);
+    const docs=await fetch(root+'/upstream-docs/qq/docs/');assert.equal(docs.status,200);
+    assert.match(await docs.text(),/swagger-ui-bundle\.js/);assert.match(docs.headers.get('content-security-policy'),/sandbox allow-scripts/);
+    const schema=await (await fetch(root+'/upstream-docs/qq/openapi.json')).json();assert.equal(schema.servers[0].url,'/qq');assert.ok(schema.paths['/user/get_vip_info']);
+    for(const asset of ['swagger-ui.css','swagger-ui-bundle.js']){const rr=await fetch(root+'/upstream-docs/qq/assets/'+asset);assert.equal(rr.status,200);await rr.arrayBuffer();}
+    assert.equal((await fetch(root+'/upstream-docs/qq/assets/unknown.js')).status,404);
+    assert.equal((await fetch(root+'/qq/swagger',{redirect:'manual'})).status,308);
     console.log('QQ gateway smoke passed: four native mounts, identity mapping, private/managed isolation, no fallback, cache bypass, errors, body and Set-Cookie');
   }finally{
     svc.logger.stop();svc.healthMonitor.stop();server.closeAllConnections();mock.closeAllConnections();await new Promise(r=>server.close(r));await new Promise(r=>mock.close(r));db.close();

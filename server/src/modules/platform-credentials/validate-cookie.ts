@@ -63,5 +63,25 @@ export function validateCookie(input: unknown, target = ''): CookieValidation {
     normalized.push(key + '=' + value);
   }
   if (!normalized.length) return invalid('请输入至少一组 key=value');
+  if (target === 'qq') {
+    const entries = new Map(normalized.map(pair => {
+      const eq = pair.indexOf('=');
+      return [pair.slice(0, eq), pair.slice(eq + 1)] as const;
+    }));
+    const val = (key: string) => entries.get(key) ?? '';
+    const type = val('login_type');
+    const rawId = type === '2' ? val('wxuin') : val('uin') || (!type ? val('wxuin') : '');
+    const strip = (id: string) => id.replace(/^o/i, '').replace(/^0+/, '');
+    const id = strip(val('musicid') || rawId);
+    const key = val('musickey') || val('qm_keyst') || val('qqmusic_key');
+    if (!/^\d{1,30}$/.test(id) || !key || Boolean(val('musicid')) !== Boolean(val('musickey'))) {
+      return invalid('QQ Cookie 缺少有效的账号 ID 或登录密钥');
+    }
+    if ((rawId && val('musicid') && strip(rawId) !== id) ||
+        (val('str_musicid') && strip(val('str_musicid')) !== id) ||
+        (val('musickey') && (val('qm_keyst') || val('qqmusic_key')) && val('musickey') !== (val('qm_keyst') || val('qqmusic_key')))) {
+      return invalid('QQ Cookie 包含不一致的账号或登录密钥');
+    }
+  }
   return { ok: true, value: normalized.join('; ') };
 }

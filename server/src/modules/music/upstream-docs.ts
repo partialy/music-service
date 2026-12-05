@@ -5,6 +5,7 @@ import express, { type Response } from 'express';
 import type { AppConfig } from '../../config/env';
 import { buildFrameAncestors } from '../../gateway/security/embed-guard';
 
+const swaggerRoot = path.dirname(require.resolve('swagger-ui-dist/package.json'));
 const docsifyRoot = path.dirname(require.resolve('docsify/package.json'));
 const assets = {
   'assets/docsify.min.js': { file: 'lib/docsify.min.js', mime: 'application/javascript; charset=utf-8' },
@@ -108,7 +109,37 @@ function docsHtml(html: string, engine: Engine, nonce: string) {
 export function upstreamDocsRouter(config: AppConfig) {
   const router = express.Router();
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
-  router.get(/^\/(wy|kg|kg-lite)$/, (req, res) => { res.redirect(308, prefix + req.params[0] + '/'); });
+  router.get(/^\/qq$/, (_req, res) => res.redirect(308, prefix + 'qq/'));
+  router.get(/^\/qq\/docs$/, (_req, res) => res.redirect(308, prefix + 'qq/docs/'));
+  router.get('/qq/', async (_req, res) => {
+    try {
+      await readUpstream(config.musicQqUrl + '/');
+      htmlHeaders(res, randomBytes(16).toString('base64'), config.adminEmbedAllowOrigins);
+      return res.send('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>QQ 音乐 API</title><body style="font-family:sans-serif;padding:32px"><h2>QQ 音乐 Python API 0.9.0</h2><p>服务运行正常</p><a href="/upstream-docs/qq/docs/">查看原版 OpenAPI 文档</a></body></html>');
+    } catch { return errorPage(res, 503, 'QQ 音乐 API 暂时不可用', config.adminEmbedAllowOrigins); }
+  });
+  router.get('/qq/docs/', (_req, res) => {
+    const nonce = randomBytes(16).toString('base64');
+    htmlHeaders(res, nonce, config.adminEmbedAllowOrigins);
+    return res.send('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QQ 音乐 OpenAPI</title><link rel="stylesheet" href="/upstream-docs/qq/assets/swagger-ui.css"></head><body><div id="swagger-ui"></div><script nonce="' + nonce + '" src="/upstream-docs/qq/assets/swagger-ui-bundle.js"></script><script nonce="' + nonce + '">SwaggerUIBundle({url:"/upstream-docs/qq/openapi.json",dom_id:"#swagger-ui",deepLinking:true,validatorUrl:null,supportedSubmitMethods:[],persistAuthorization:false,docExpansion:"list"});</script></body></html>');
+  });
+  router.get('/qq/openapi.json', async (_req, res) => {
+    try {
+      const doc: unknown = JSON.parse((await readUpstream(config.musicQqUrl + '/openapi.json')).toString('utf8'));
+      if (!doc || typeof doc !== 'object' || !('openapi' in doc) || !('paths' in doc)) throw new Error('Invalid OpenAPI document');
+      assetHeaders(res, 'application/json; charset=utf-8');
+      return res.json({ ...doc, servers: [{ url: '/qq', description: 'QQ Python 原生直连' }] });
+    } catch { return res.status(503).type('text').send('QQ OpenAPI document unavailable'); }
+  });
+  router.get('/qq/assets/swagger-ui.css', async (_req, res) => {
+    assetHeaders(res, 'text/css; charset=utf-8');
+    return res.send(await fs.readFile(path.join(swaggerRoot, 'swagger-ui.css')));
+  });
+  router.get('/qq/assets/swagger-ui-bundle.js', async (_req, res) => {
+    assetHeaders(res, 'application/javascript; charset=utf-8');
+    return res.send(await fs.readFile(path.join(swaggerRoot, 'swagger-ui-bundle.js')));
+  });
+  router.get(/^\/(wy|kg|kg-lite)$/,  (req, res) => { res.redirect(308, prefix + req.params[0] + '/'); });
   router.get(/^\/(wy|kg|kg-lite)\/(.*)$/, async (req, res) => {
     const engine = req.params[0] as Engine;
     const resource = req.params[1] ?? '';
