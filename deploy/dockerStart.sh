@@ -206,7 +206,8 @@ proxy_curl --fail --silent --show-error --connect-timeout 10 --max-time 30 -o /d
 # QQ adds a GHCR uv image and locked Python dependencies.
 status=$(proxy_curl --silent --show-error --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' https://ghcr.io/v2/)
 [ "$status" = 401 ] || [ "$status" = 200 ] || die "GHCR probe returned HTTP $status."
-proxy_curl --fail --silent --show-error --connect-timeout 10 --max-time 30 -o /dev/null https://pypi.org/simple/
+# Probe a locked dependency without downloading the full PyPI index.
+proxy_curl --fail --silent --show-error --connect-timeout 10 --max-time 30 -o /dev/null https://pypi.org/simple/idna/
 printf '%s\n' 'Proxy probes passed: Docker Hub, npm, GHCR, PyPI.'
 # Temporary daemon config contains proxy credentials; protect and restore it.
 if [ -f "$CONFIG" ]; then
