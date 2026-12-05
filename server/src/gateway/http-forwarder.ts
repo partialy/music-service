@@ -500,13 +500,14 @@ export async function testHttpServiceCredential(
     throw new ApiError(502, 'upstream', `Unsafe ${service.id.toUpperCase()} response`);
   }
   if (service.id === 'qq') {
-    // QQMusicApi 0.9.0 wraps a boolean: true (expired) => code 0,
-    // false (not expired) => code -1 / 操作失败. Do not alter native responses.
-    if (parsed.code === 0 && parsed.data === null) {
-      throw new ApiError(400, 'credentials', 'QQ 登录凭据已过期，请重新登录');
+    // Patched QQ upstream returns an explicit expiry flag. Legacy or malformed
+    // responses are unknown, not evidence that the account is expired.
+    const expiry = parsed?.data as { expired?: unknown } | null | undefined;
+    if (result.status !== 200 || parsed?.code !== 0 || typeof expiry?.expired !== 'boolean') {
+      throw new ApiError(502, 'upstream', 'QQ 登录状态暂无法确认，请检查子服务版本');
     }
-    if (parsed.code !== -1 || parsed.msg !== '操作失败' || parsed.data !== null) {
-      throw new ApiError(502, 'upstream', 'QQ 登录状态暂无法确认');
+    if (expiry.expired) {
+      throw new ApiError(400, 'credentials', 'QQ 登录凭据已过期，请重新登录');
     }
     const vipUrl = new URL(service.baseUrl);
     vipUrl.pathname = vipUrl.pathname.replace(/\/$/, '') + '/user/get_vip_info';

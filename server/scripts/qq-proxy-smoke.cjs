@@ -23,6 +23,7 @@ async function main() {
   assert.equal(classifyCacheTier('GET', '/search/search_by_type', 'managed', false, 'qq'), 'bypass');
   assert.equal(isCacheablePayload('qq', 200, 'application/json', Buffer.from('{"code":-1,"data":null}')), false);
   const calls = [];
+  let expiryResponse = {code:0,msg:"ok",data:{expired:false}};
   const mock = http.createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -30,7 +31,7 @@ async function main() {
     res.setHeader('Content-Type', 'application/json');
     const path = new URL(req.url, 'http://localhost').pathname;
     if (path === '/openapi.json') return res.end('{"openapi":"3.1.0","info":{"title":"QQ","version":"0.9.0"},"paths":{"/user/get_vip_info":{"get":{}}}}');
-    if (path === '/login/check_expired') return res.end('{"code":-1,"msg":"操作失败","data":null}');
+    if (path === '/login/check_expired') return res.end(JSON.stringify(expiryResponse));
     if (path === '/user/get_vip_info') return res.end('{"code":0,"msg":"ok","data":{"svip":1}}');
     if (path === '/fail') {res.statusCode=422; return res.end('{"code":-1,"msg":"bad","data":null}');}
     if (path === '/cookie-test') {res.setHeader('Set-Cookie',['a=1; Path=/','b=2; Path=/']); return res.end('{"code":0,"data":{}}');}
@@ -56,7 +57,7 @@ async function main() {
       assert.equal(res.headers.get('x-cache'),'BYPASS');
     }
     const exp = await fetch(root+'/qq/login/check_expired',{headers:{'X-Music-Credential':raw, Cookie:'musicid=42; musickey=other',Authorization:'Bearer internal'}});
-    assert.deepEqual(await exp.json(),{code:-1,msg:'操作失败',data:null});
+    assert.deepEqual(await exp.json(),{code:0,msg:'ok',data:{expired:false}});
     assert.equal(calls.at(-1).cookie,normalized);assert.equal(calls.at(-1).auth,undefined);
     for (const p of ['/proxy/qq/user/get_vip_info','/api/v1/proxy/qq/songlist/create','/proxy/qq/login/check_expired']){
       const n=calls.length;assert.equal((await fetch(root+p)).status,403);assert.equal(calls.length,n);
@@ -79,6 +80,16 @@ async function main() {
     const adminSave=await fetch(root+'/api/v1/admin/credentials/qq?adapter=qq',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({cookie:raw})});
     assert.equal(adminSave.status,200);
     assert.equal((await fetch(root+'/api/v1/admin/credentials/qq/test?adapter=qq',{method:'POST'})).status,200);
+    expiryResponse={code:0,msg:'ok',data:{expired:true}};
+    const expired=await fetch(root+'/api/v1/qq/login/check_expired',{headers:{Cookie:raw}});
+    assert.deepEqual(await expired.json(),expiryResponse);
+    const expiredCheck=await fetch(root+'/api/v1/admin/credentials/qq/test?adapter=qq',{method:'POST'});
+    assert.equal(expiredCheck.status,400);
+    expiryResponse={code:0,msg:'ok',data:null};
+    assert.equal((await fetch(root+'/api/v1/admin/credentials/qq/test?adapter=qq',{method:'POST'})).status,502);
+    expiryResponse={code:0,msg:'ok',data:{expired:"false"}};
+    assert.equal((await fetch(root+'/api/v1/admin/credentials/qq/test?adapter=qq',{method:'POST'})).status,502);
+    expiryResponse={code:0,msg:'ok',data:{expired:false}};
     const libSave=await fetch(root+'/api/v1/admin/credentials/qq?adapter=lib',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({cookie:'uin=42; qm_keyst=other-lib-key'})});
     assert.equal(libSave.status,200);
     assert.equal(creds.readRaw('qq','qq',true),raw);

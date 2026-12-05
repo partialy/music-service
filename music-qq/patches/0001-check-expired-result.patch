@@ -1,0 +1,51 @@
+--- a/web/src/modules/login.py
++++ b/web/src/modules/login.py
+@@ -30,6 +30,12 @@
+ 
+ 
+ WEB_QR_LOGIN_TYPES = {WebQRLoginType.QQ: QRLoginType.QQ, WebQRLoginType.WX: QRLoginType.WX}
++
++
++class CredentialExpiryData(BaseModel):
++    """登录过期检查结果, 与操作成功/失败分离."""
++
++    expired: bool = Field(description="登录凭证是否已过期")
+ 
+ 
+ class QRCodeData(BaseModel):
+@@ -197,10 +203,13 @@
+ 
+ 
+ @adapter("login", "check_expired")
+-async def check_expired_adapter(context: RouteContext) -> bool:
+-    """检查登录凭证是否过期."""
++async def check_expired_adapter(context: RouteContext) -> CredentialExpiryData:
++    """检查登录凭证是否过期, 两种有效查询结果均返回数据."""
+     credential = context.credential or Credential()
+-    return await context.execute_module("login", "check_expired", credential)
++    if not credential.is_valid():
++        raise HTTPException(status_code=401, detail="缺少有效登录凭证")
++    expired = await context.execute_module("login", "check_expired", credential)
++    return CredentialExpiryData(expired=expired)
+ 
+ 
+ @adapter("login", "refresh_credential")
+--- a/web/src/routes/login.py
++++ b/web/src/routes/login.py
+@@ -3,6 +3,7 @@
+ from qqmusic_api import Credential
+ 
+ from ..modules.login import (
++    CredentialExpiryData,
+     PhoneAuthCodeData,
+     QRCodeData,
+     QRCodeStatusData,
+@@ -16,7 +17,7 @@
+         "login",
+         "check_expired",
+         "/login/check_expired",
+-        bool,
++        CredentialExpiryData,
+         auth=AuthPolicy.OPTIONAL,
+     ),
+     R(

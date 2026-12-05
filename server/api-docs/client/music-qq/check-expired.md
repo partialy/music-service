@@ -2,4 +2,4 @@
 
 GET /api/v1/qq/login/check_expired（也可 /qq/login/check_expired）
 
-必须传本人 Cookie/X-Music-Credential。Python 0.9.0 Web 层 true 表示过期却封装为 code=0、data=null；false 表示未过期封装为 code=-1、msg=操作失败、data=null。只在 HTTP200 与该版本的此端点使用此反向约定，其他响应/网络异常为未知。网关不改原响应。
+必须传本人 Cookie/X-Music-Credential。本项目通过 0001-check-expired-result.patch 修复原版布尔封装。HTTP200、code=0、data.expired 为布尔值，true=已过期，false=未过期。缺少有效凭据为 HTTP401；网络异常、旧版响应或缺少布尔字段均为未知，不能误判过期。网关不改上游响应。

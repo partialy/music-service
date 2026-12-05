@@ -6,6 +6,10 @@ COPY upstream-sources/qq/ /archives/qq/
 COPY upstream-sources/SHA256SUMS /archives/SHA256SUMS
 RUN cd /archives && grep "  qq/" SHA256SUMS | sha256sum -c -
 RUN tar -xzf /archives/qq/QQMusicApi-0.9.0-local.tar.gz -C /app
+# Apply our Web/API fixes to the build copy only; preserve the original archive.
+RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/*
+COPY music-qq/patches/ /patches/
+RUN for p in /patches/*.patch; do patch --batch --forward --fuzz=0 -p1 < "$p" || exit 1; done
 RUN uv sync --group web --no-dev --locked
 
 FROM python:3.12-slim

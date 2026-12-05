@@ -78,6 +78,6 @@ Admin 平台 Cookie 按引擎 / 音源选择 kg、wy、kg-lite、lib-kg、lib-wy
 
 MUSIC_QQ_TIMEOUT_MS 可选（默认 30000），本地 MUSIC_QQ_URL 默认 http://127.0.0.1:3205。解包 upstream-sources/qq 中固定归档后 uv sync --group web --no-dev --locked；设置 QQMUSIC_SERVER_HOST=127.0.0.1、QQMUSIC_SERVER_PORT=3205、QQMUSIC_CREDENTIAL_ENABLED=false，再执行 uv run --no-sync web/run.py。
 
-四套 QQ 前缀 /qq、/proxy/qq、/api/v1/qq、/api/v1/proxy/qq 全部保留上游 JSON/HTTP 状态，不新增 success 或外层 data。个人 Cookie 或 X-Music-Credential 由网关转换为 Python 标准字段。QQ Python 托管 adapter=qq 与 Go adapter=lib 独立；原 Go 路由及 SDK 保持。私有接口与取链不缓存；托管仅开放明确只读路径。上游 /login/check_expired 存在反向布尔封装，详见 server/api-docs/client/music-qq/README.md。Admin 文档 /upstream-docs/qq/docs/ 以本地 Swagger 渲染原生 OpenAPI（只读，公开搜索另可在统一接口文档试调）。
+四套 QQ 前缀 /qq、/proxy/qq、/api/v1/qq、/api/v1/proxy/qq 全部保留上游 JSON/HTTP 状态，不新增 success 或外层 data。个人 Cookie 或 X-Music-Credential 由网关转换为 Python 标准字段。QQ Python 托管 adapter=qq 与 Go adapter=lib 独立；原 Go 路由及 SDK 保持。私有接口与取链不缓存；托管仅开放明确只读路径。通过 music-qq/patches 修复上游 /login/check_expired，返回 data.expired 布尔值；收藏专辑空集合返回正常。详见 server/api-docs/client/music-qq/README.md。Admin 文档 /upstream-docs/qq/docs/ 以本地 Swagger 渲染原生 OpenAPI（只读，公开搜索另可在统一接口文档试调）。
 
 QQMusicApi: https://github.com/L-1124/QQMusicApi，GPL-3.0-or-later，归档来自本地实测 0.9.0 源码副本，原 commit 未核实；LICENSE 在归档内。部署、分发和账号使用须符合适用许可及平台授权。Windows 解包启动、真实 VIP 查询、mock 全量回归与打包已通过；Linux Docker 构建及生产签名网关联调待验收。

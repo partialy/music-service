@@ -4,4 +4,4 @@
 
 通过 Cookie 或 X-Music-Credential 请求头传本人原始 QQ Cookie 或 Python 标准 Cookie，网关负责转换。禁止查询参数传 Cookie。X-Music-Credential 优先；未验证或明确无效不回退托管账号。QQ Python 托管适配器 qq 与 Go lib-qq 隔离，托管仅允许已确认公开 GET/HEAD，私人接口与写操作需本人凭据。个人接口、取链与托管请求均不缓存。只有匿名明确公开查询可缓存，业务 code=0 且数据非空。Go QQ 接口和旧 SDK 不变。
 
-上游 0.9.0 的 check_expired 布尔封装语义特殊，请参见 check-expired.md。真实超级会员在本地网关四套路径均通过，生产部署后再验收。账号及完整音频地址不可写入日志或源码仓库。
+已通过补丁修复 0.9.0 的 check_expired 布尔封装（data.expired）及收藏专辑空列表 HTTP500，详见 check-expired.md。真实超级会员在本地网关四套路径均通过，生产部署后再验收。账号及完整音频地址不可写入日志或源码仓库。
