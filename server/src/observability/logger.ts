@@ -23,7 +23,7 @@ export interface GatewayLogEntry {
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
-const SECRET_QUERY_KEY = /password|passwd|secret|token|authorization|cookie|api.?key|music_u|music_a|music_r|csrf/i;
+const SECRET_QUERY_KEY = /password|passwd|secret|token|authorization|cookie|api.?key|music_u|music_a|music_r|csrf|musickey|musicid|qm_keyst|qqmusic_key|refresh_key|auth_code|encrypted_phone|phone|identifier|openid|unionid|euin/i;
 
 export function sanitizeQuerySummary(rawQuery: string): string | null {
   if (!rawQuery || rawQuery === '?') return null;

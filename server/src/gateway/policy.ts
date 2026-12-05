@@ -69,10 +69,26 @@ export interface ManagedPolicyCheck {
  * 策略：只读方法（GET/HEAD）且不命中敏感/写操作黑名单即可放行；
  * 彻底取代 800 行静态路由/参数白名单，同时以 response-guard 与 Set-Cookie 剥离兜底。
  */
-export function evaluateManagedPolicy(method: string, normalizedPath: string): ManagedPolicyCheck {
+// QQ Python's REST paths differ from the legacy JS engines. Only documented public
+// read routes may receive a managed credential; personal and unknown routes are denied.
+const QQ_PUBLIC_READ = [
+  /^\/search\/(?:complete|general_search|get_hotkey|quick_search|search_by_type)$/,
+  /^\/song\/[A-Za-z0-9_-]+\/(?:detail|lyric|url)$/,
+  /^\/album\/[A-Za-z0-9_-]+\/detail$/,
+  /^\/songlist\/[A-Za-z0-9_-]+\/detail$/,
+];
+
+export function isQqPublicRead(path: string): boolean {
+  return QQ_PUBLIC_READ.some(rule => rule.test(path));
+}
+
+export function evaluateManagedPolicy(method: string, normalizedPath: string, service?: ServiceId): ManagedPolicyCheck {
   const upper = method.toUpperCase();
   if (upper !== 'GET' && upper !== 'HEAD') {
     return { allowed: false, reason: '托管凭据仅允许只读 GET/HEAD 请求，写操作请使用个人 Cookie' };
+  }
+  if (service === "qq" && !isQqPublicRead(normalizedPath)) {
+    return { allowed: false, reason: "QQ 托管凭据仅允许已确认的公开只读接口" };
   }
   if (MANAGED_DENY_PATTERNS.some((pattern) => pattern.test(normalizedPath))) {
     return { allowed: false, reason: '该接口涉及账号或私人数据，请使用个人 Cookie' };

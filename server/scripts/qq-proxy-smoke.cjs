@@ -1,0 +1,83 @@
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const http = require('node:http');
+const { createApp } = require('../dist/app');
+const { loadConfig } = require('../dist/config/env');
+const { buildServices } = require('../dist/index');
+const { openDatabase } = require('../dist/db/database');
+const { CredentialStore } = require('../dist/modules/platform-credentials/store');
+const { normalizeQqCredential } = require('../dist/gateway/security/qq-credential');
+const { classifyCacheTier, isCacheablePayload } = require('../dist/gateway/cache/rules');
+
+async function main() {
+  const raw = 'uin=o001234567890123456789; qm_keyst=synthetic-key-A; login_type=1';
+  const normalized = 'musicid=1234567890123456789; musickey=synthetic-key-A; str_musicid=1234567890123456789';
+  assert.equal(normalizeQqCredential(raw, true), normalized);
+  assert.equal(normalizeQqCredential(normalized, true), normalized);
+  assert.equal(normalizeQqCredential('uin=123; wxuin=987; qm_keyst=demo; login_type=2', true), 'musicid=987; musickey=demo; str_musicid=987');
+  assert.throws(() => normalizeQqCredential('musicid=123; musickey=test; uin=456', true));
+  assert.throws(() => normalizeQqCredential('musicid=123', true));
+  assert.throws(() => normalizeQqCredential('uin=123; qm_keyst=a; uin=456', true));
+  assert.equal(normalizeQqCredential('unrelated_session=abc'), '');
+  assert.equal(classifyCacheTier('GET', '/song/abc/url', 'anonymous', false, 'qq'), 'bypass');
+  assert.equal(classifyCacheTier('GET', '/search/search_by_type', 'managed', false, 'qq'), 'bypass');
+  assert.equal(isCacheablePayload('qq', 200, 'application/json', Buffer.from('{"code":-1,"data":null}')), false);
+  const calls = [];
+  const mock = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    calls.push({ url: req.url, method: req.method, cookie: req.headers.cookie, auth: req.headers.authorization, body: Buffer.concat(chunks).toString() });
+    res.setHeader('Content-Type', 'application/json');
+    const path = new URL(req.url, 'http://localhost').pathname;
+    if (path === '/login/check_expired') return res.end('{"code":-1,"msg":"操作失败","data":null}');
+    if (path === '/user/get_vip_info') return res.end('{"code":0,"msg":"ok","data":{"svip":1}}');
+    if (path === '/fail') {res.statusCode=422; return res.end('{"code":-1,"msg":"bad","data":null}');}
+    if (path === '/cookie-test') {res.setHeader('Set-Cookie',['a=1; Path=/','b=2; Path=/']); return res.end('{"code":0,"data":{}}');}
+    if (path === '/search/search_by_type' && req.url.includes('error')) return res.end('{"code":-1,"msg":"fail","data":null}');
+    if (path === '/search/search_by_type' && req.url.includes('leak')) return res.end('{"code":0,"data":{"musickey":"synthetic-key-A"}}');
+    res.end('{"code":0,"msg":"ok","data":{"count":1}}');
+  }).listen(0,'127.0.0.1');
+  await once(mock,'listening');
+  const config = loadConfig({ MUSIC_QQ_URL: 'http://127.0.0.1:'+mock.address().port, COOKIE_ENCRYPTION_KEY: 'ab'.repeat(32), CACHE_ENABLED: 'true' });
+  const db = openDatabase(':memory:');
+  const creds = new CredentialStore(db,config.cookieKey);
+  creds.save('qq','qq',raw);
+  const svc = buildServices(config,db);
+  const server = createApp(config,svc,db).listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const root = 'http://127.0.0.1:'+server.address().port;
+  try {
+    for(const p of ['/qq','/api/v1/qq','/proxy/qq','/api/v1/proxy/qq']){
+      const res=await fetch(root+p+'/user/get_vip_info',{headers:{Cookie:raw}});
+      assert.equal(res.status,200);
+      assert.deepEqual(await res.json(),{code:0,msg:'ok',data:{svip:1}});
+      assert.equal(calls.at(-1).cookie,normalized);
+      assert.equal(res.headers.get('x-cache'),'BYPASS');
+    }
+    const exp = await fetch(root+'/qq/login/check_expired',{headers:{'X-Music-Credential':raw, Cookie:'musicid=42; musickey=other',Authorization:'Bearer internal'}});
+    assert.deepEqual(await exp.json(),{code:-1,msg:'操作失败',data:null});
+    assert.equal(calls.at(-1).cookie,normalized);assert.equal(calls.at(-1).auth,undefined);
+    for (const p of ['/proxy/qq/user/get_vip_info','/api/v1/proxy/qq/songlist/create','/proxy/qq/login/check_expired']){
+      const n=calls.length;assert.equal((await fetch(root+p)).status,403);assert.equal(calls.length,n);
+    }
+    assert.equal((await fetch(root+'/qq/user/get_vip_info')).status,400);
+    assert.equal((await fetch(root+'/qq/search/search_by_type?musickey=secret')).status,400);
+    const managed = await fetch(root+'/proxy/qq/search/search_by_type?keyword=hello');
+    assert.equal(managed.status,200);assert.equal(calls.at(-1).cookie,normalized);assert.equal(managed.headers.get('x-cache'),'BYPASS');
+    assert.equal((await fetch(root+'/proxy/qq/search/search_by_type?keyword=leak')).status,502);
+    const anon = root+'/qq/search/search_by_type?keyword=hello';
+    assert.equal((await fetch(anon)).headers.get('x-cache'),'MISS');
+    assert.equal((await fetch(root+'/api/v1/qq/search/search_by_type?keyword=hello')).headers.get('x-cache'),'HIT');
+    for(let i=0;i<2;i++)assert.equal((await fetch(root+'/qq/search/search_by_type?keyword=error')).headers.get('x-cache'),'MISS');
+    for(let i=0;i<2;i++)assert.equal((await fetch(root+'/qq/song/abc/url',{headers:{Cookie:raw}})).headers.get('x-cache'),'BYPASS');
+    const post=await fetch(root+'/api/v1/qq/song/get_song_urls',{method:'POST',headers:{Cookie:raw,'Content-Type':'application/json'},body:'{"file_info":[{"mid":"abc"}]}'});
+    assert.equal(post.status,200);assert.equal(calls.at(-1).body,'{"file_info":[{"mid":"abc"}]}');
+    const failed=await fetch(root+'/api/v1/qq/fail',{headers:{Cookie:raw}});assert.equal(failed.status,422);assert.deepEqual(await failed.json(),{code:-1,msg:'bad',data:null});
+    const cookies=await fetch(root+'/qq/cookie-test',{headers:{Cookie:raw}});assert.equal(cookies.headers.getSetCookie().length,2);assert.ok(cookies.headers.getSetCookie().every(x=>x.includes('Path=/qq/')));
+    const proxyCookies=await fetch(root+'/proxy/qq/cookie-test',{headers:{Cookie:raw}});assert.equal(proxyCookies.headers.getSetCookie().length,0);
+    console.log('QQ gateway smoke passed: four native mounts, identity mapping, private/managed isolation, no fallback, cache bypass, errors, body and Set-Cookie');
+  }finally{
+    svc.logger.stop();svc.healthMonitor.stop();server.closeAllConnections();mock.closeAllConnections();await new Promise(r=>server.close(r));await new Promise(r=>mock.close(r));db.close();
+  }
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

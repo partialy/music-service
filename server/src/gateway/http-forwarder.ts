@@ -14,6 +14,7 @@ import { buildCacheKey, classifyCacheTier, isCacheablePayload, resolveTtlSec, ty
 import type { Singleflight } from './cache/singleflight';
 import { evaluateManagedPolicy, isBlockedUpstreamPath } from './policy';
 import type { ServiceGuardRegistry } from './resilience/circuit-breaker';
+import { normalizeQqCredential } from './security/qq-credential';
 import { scopedCookie } from './security/cookie-scope';
 import { containsLeakedSecret, extractCredentialSecrets } from './security/response-guard';
 
@@ -279,11 +280,14 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
 
   const params = new URLSearchParams(query);
   const hasCallerQuery = [...params.keys()].some((k) => k === 'cookie' || k.startsWith('cookie['));
+  if (service.id === 'qq' && [...params.keys()].some(k => /^(?:cookie(?:\[|$)|musicid$|musickey$|qm_keyst$|qqmusic_key$|refresh_key$|access_token$|refresh_token$)/i.test(k))) {
+    throw new ApiError(400, 'input', 'QQ 登录凭据请通过 Cookie 或 X-Music-Credential 请求头传递');
+  }
   let credentialScope: CredentialScope = hasCallerHeader || hasCallerQuery ? 'caller' : 'anonymous';
   let managedCookie = '';
 
   if (proxyMode && credentialScope === 'anonymous') {
-    const policy = evaluateManagedPolicy(req.method, route);
+    const policy = evaluateManagedPolicy(req.method, route, service.id);
     if (!policy.allowed) {
       throw new ApiError(403, 'input', policy.reason ?? '请使用个人 Cookie 调用此接口');
     }
@@ -294,9 +298,19 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
     credentialScope = 'managed';
   }
 
+  if (service.id === 'qq') {
+    const required = Boolean(customCredential) || credentialScope === 'managed' ||
+      /^\/login\/(?:check_expired|refresh_credential)$/.test(route) || route === '/user/get_vip_info';
+    const normalized = normalizeQqCredential(String(headers.cookie ?? ''), required);
+    if (normalized) headers.cookie = normalized;
+    else delete headers.cookie;
+    // QQ's upstream only consumes Cookie; never forward a gateway bearer token.
+    delete headers.authorization;
+  }
+
   const managed = credentialScope === 'managed';
   const settings = deps.systemConfig.get();
-  const tier = classifyCacheTier(req.method, route, credentialScope, false);
+  const tier = classifyCacheTier(req.method, route, credentialScope, false, service.id);
   const ttlSec = resolveTtlSec(tier, settings);
   const cacheable = ttlSec > 0 && req.method === 'GET';
   const cacheKey = cacheable
@@ -411,7 +425,7 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
     } catch {
       throw new ApiError(502, 'upstream', 'Invalid upstream JSON response');
     }
-    if (managed && containsLeakedSecret(parsed, extractCredentialSecrets(managedCookie))) {
+    if (managed && containsLeakedSecret(parsed, [...extractCredentialSecrets(managedCookie), ...extractCredentialSecrets(String(headers.cookie ?? ''))])) {
       throw new ApiError(502, 'upstream', 'Unsafe managed response');
     }
 
@@ -433,6 +447,7 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
         .send(`{"code":${success ? 0 : -1},"msg":"${success ? 'OK' : 'Upstream request failed'}","data":${rawText},"success":${success}}`);
       return;
     }
+    res.removeHeader('Content-Encoding');
     res.status(status).type('application/json').end(rawBuffer);
     return;
   }

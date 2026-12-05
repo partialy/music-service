@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isQqPublicRead } from "../policy";
 import type { ServiceId } from '../../config/services';
 import type { GatewayConfigData } from '../../services/system-config.service';
 
@@ -57,7 +58,11 @@ const SEARCH_PATTERNS: RegExp[] = [
   /^\/(?:related|simi)\//i,
 ];
 
-export function classifyCacheTier(method: string, path: string, scope: CredentialScope, allowPostRead = false): CacheTier {
+export function classifyCacheTier(method: string, path: string, scope: CredentialScope, allowPostRead = false, service?: ServiceId): CacheTier {
+  if (service === 'qq') {
+    if (scope !== 'anonymous' || method.toUpperCase() !== 'GET' || !isQqPublicRead(path) || /\/url$/.test(path)) return 'bypass';
+    return path.startsWith('/search/') ? 'search' : 'static';
+  }
   // 携带调用方私有凭据一律强制旁路，绝不读/写缓存
   if (scope === 'caller') return 'bypass';
   const upper = method.toUpperCase();
@@ -137,6 +142,9 @@ export function isCacheablePayload(
     parsed = JSON.parse(body.toString('utf8'));
   } catch {
     return false;
+  }
+  if (service === 'qq') {
+    return Boolean(parsed && typeof parsed === 'object' && (parsed as { code?: unknown }).code === 0 && (parsed as { data?: unknown }).data != null && !isPlayUrl);
   }
   if (service === 'wy') {
     if (!parsed || typeof parsed !== 'object') return false;

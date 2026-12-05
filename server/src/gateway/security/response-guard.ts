@@ -1,6 +1,6 @@
 import { cookieMap } from '../../modules/music/types';
 
-const SECRET_KEY_PATTERN = /^(cookie|cookies|set-cookie|authorization|token|access_token|refresh_token|client_secret|password|userid_token|user_token|MUSIC_U|MUSIC_A|MUSIC_R|__csrf)$/i;
+const SECRET_KEY_PATTERN = /^(cookie|cookies|set-cookie|authorization|token|access_token|refresh_token|client_secret|password|userid_token|user_token|musickey|qm_keyst|qqmusic_key|refresh_key|music_key|MUSIC_U|MUSIC_A|MUSIC_R|__csrf)$/i;
 
 /**
  * 检查上游响应体是否泄露了托管凭据或敏感密钥字段。

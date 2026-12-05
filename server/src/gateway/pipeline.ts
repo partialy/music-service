@@ -62,7 +62,7 @@ function createTraceAndLogMiddleware(
         platform: res.locals.platform ?? null,
         mode,
         method: req.method,
-        path: res.locals.routeName ?? (queryIndex < 0 ? req.url : req.url.slice(0, queryIndex)) ?? '/',
+        path: service === 'qq' ? String(res.locals.routeName ?? (queryIndex < 0 ? req.url : req.url.slice(0, queryIndex)) ?? '/').replace(/^\/user\/[^/]+(?=\/(?:homepage|created_songlists|fav|follow|fans|music_gene)(?:\/|$))/, '/user/:id') : (res.locals.routeName ?? (queryIndex < 0 ? req.url : req.url.slice(0, queryIndex)) ?? '/'),
         querySummary: sanitizeQuerySummary(rawQuery),
         status: cancelled ? 499 : res.statusCode,
         outcome,
@@ -90,8 +90,8 @@ export function mountHttpGatewayServices(app: Express, deps: GatewayPipelineDeps
   for (const service of deps.services) {
     if (service.protocol !== 'http') continue;
     const mounts: Array<{ prefix: string; wrapEnvelope: boolean; proxyMode: boolean }> = [
-      { prefix: service.v1MountPrefix, wrapEnvelope: true, proxyMode: false },
-      { prefix: service.v1ProxyPrefix, wrapEnvelope: true, proxyMode: true },
+      { prefix: service.v1MountPrefix, wrapEnvelope: service.v1WrapEnvelope ?? true, proxyMode: false },
+      { prefix: service.v1ProxyPrefix, wrapEnvelope: service.v1WrapEnvelope ?? true, proxyMode: true },
     ];
     if (service.rawMountPrefix) {
       mounts.push({ prefix: service.rawMountPrefix, wrapEnvelope: false, proxyMode: false });

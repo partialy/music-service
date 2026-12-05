@@ -1,6 +1,6 @@
 import type { AppConfig } from './env';
 
-export type ServiceId = 'kg' | 'kg-lite' | 'wy' | 'lib';
+export type ServiceId = 'kg' | 'kg-lite' | 'wy' | 'qq' | 'lib';
 
 export interface UpstreamServiceDef {
   id: ServiceId;
@@ -13,6 +13,7 @@ export interface UpstreamServiceDef {
   rawMountPrefix?: string;
   rawProxyPrefix?: string;
   v1MountPrefix: string;
+  v1WrapEnvelope?: boolean;
   v1ProxyPrefix: string;
   defaultPlatform?: string;
   credentialAdapter?: string;
@@ -85,6 +86,25 @@ export function buildServiceRegistry(config: AppConfig): UpstreamServiceDef[] {
       upstream: 'f653cc3ba2b5d63a098d7e7c3e077796848fad94',
       testPath: '/search',
       testQuery: { keywords: 'music', type: '1' },
+    },
+    {
+      id: 'qq',
+      label: 'QQ 音乐 Python',
+      protocol: 'http',
+      baseUrl: config.musicQqUrl,
+      timeoutMs: config.musicQqTimeoutMs,
+      maxConcurrency,
+      healthPath: '/',
+      rawMountPrefix: '/qq',
+      rawProxyPrefix: '/proxy/qq',
+      v1MountPrefix: '/api/v1/qq',
+      v1ProxyPrefix: '/api/v1/proxy/qq',
+      v1WrapEnvelope: false,
+      defaultPlatform: 'qq',
+      credentialAdapter: 'qq',
+      version: '0.9.0',
+      upstream: 'QQMusicApi-0.9.0-local',
+      testPath: '/login/check_expired',
     },
     {
       id: 'lib',

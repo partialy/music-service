@@ -36,6 +36,8 @@ const envSchema = z.object({
   MUSIC_KG_LITE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
   MUSIC_KG_URL: z.url().default('http://127.0.0.1:3202'),
   MUSIC_KG_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
+  MUSIC_QQ_URL: z.url().default('http://127.0.0.1:3205'),
+  MUSIC_QQ_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
   MUSIC_GO_URL: z.url().default('http://127.0.0.1:3201'),
   MUSIC_GO_TOKEN: z.string().min(16).optional(),
   MUSIC_GO_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
@@ -66,6 +68,8 @@ export type AppConfig = {
   musicKgLiteTimeoutMs: number;
   musicKgUrl: string;
   musicKgTimeoutMs: number;
+  musicQqUrl: string;
+  musicQqTimeoutMs: number;
   musicGoUrl: string;
   musicGoToken?: string;
   musicGoTimeoutMs: number;
@@ -105,6 +109,8 @@ export function loadConfig(env = process.env): AppConfig {
     musicKgLiteTimeoutMs: parsed.data.MUSIC_KG_LITE_TIMEOUT_MS,
     musicKgUrl: parsed.data.MUSIC_KG_URL.replace(/\/$/, ''),
     musicKgTimeoutMs: parsed.data.MUSIC_KG_TIMEOUT_MS,
+    musicQqUrl: parsed.data.MUSIC_QQ_URL.replace(/\/$/, ''),
+    musicQqTimeoutMs: parsed.data.MUSIC_QQ_TIMEOUT_MS,
     musicGoUrl: parsed.data.MUSIC_GO_URL.replace(/\/$/, ''),
     musicGoToken: parsed.data.MUSIC_GO_TOKEN,
     musicGoTimeoutMs: parsed.data.MUSIC_GO_TIMEOUT_MS,
