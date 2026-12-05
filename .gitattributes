@@ -1,2 +1,4 @@
 # Unified diff context lines contain a literal space on empty lines.
 music-qq/patches/*.patch text eol=lf whitespace=-blank-at-eol
+
+deploy/*.sh text eol=lf

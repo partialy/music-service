@@ -4,25 +4,29 @@ set -eu
 umask 077
 
 cd "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-PROXY_SCHEME=https
-PROXY_HOST=proxy.us.yixivip.top
-PROXY_PORT=63381
-PROXY_USER=admin
+PROXY_CONFIG=proxy-config.json
 PROJECT=music-service
 PASSWORD=
+PASSWORD_OVERRIDE=0
+CHECK_CONFIG=0
 ASSUME_YES=0
 BUILD_ONLY=0
+QQ_ONLY=0
 usage() {
     cat <<'HELP'
 Music Service Docker deploy (temporary authenticated HTTPS proxy)
   sh dockerStart.sh
   sh dockerStart.sh -pass='your password'
+  sh dockerStart.sh --qq
+  sh dockerStart.sh --qq --build-only
   sh dockerStart.sh -pass='your password' --yes --build-only
 Options:
-  -pass=VALUE       proxy password; omit to enter without echo
+  -pass=VALUE       override configured password; empty config prompts without echo
+  --check-config    validate proxy-config.json only, without touching Docker
   -project=NAME     existing Compose project name (default music-service)
   --yes             allow temporary Docker daemon restarts without prompt
-  --build-only      build all images, do not start/recreate services
+  --qq              update only music-qq and music-service (no dependency recreation)
+  --build-only      build selected images, do not start/recreate services
   -h, --help        show help
 Warning: temporary daemon proxy setup and rollback restart Docker;
          other containers may be interrupted. Preserve .env and volumes.
@@ -31,16 +35,75 @@ HELP
 die() { printf '%s\n' "$*" >&2; exit 1; }
 for arg in "$@"; do
     case "$arg" in
-        -pass=*) PASSWORD=${arg#-pass=} ;;
+        -pass=*) PASSWORD=${arg#-pass=}; PASSWORD_OVERRIDE=1 ;;
         -project=*) PROJECT=${arg#-project=} ;;
         --yes|-yes) ASSUME_YES=1 ;;
         --build-only) BUILD_ONLY=1 ;;
+        --qq) QQ_ONLY=1 ;;
+        --check-config) CHECK_CONFIG=1 ;;
         -h|--help) usage; exit 0 ;;
         *) die "Unknown option: $arg" ;;
     esac
 done
-# Avoid forwarding proxy password to subprocesses or logging it.
+# Read configuration before any Docker changes. No shell evaluation of JSON.
 unset arg
+command -v python3 >/dev/null 2>&1 || die 'Missing dependency: python3'
+if [ ! -e "$PROXY_CONFIG" ]; then
+    [ ! -L "$PROXY_CONFIG" ] || die 'Proxy config must not be a symlink.'
+    [ -f proxy-config.example.json ] || die 'Missing proxy-config.json and example.'
+    # Never overwrite an existing config (including another invocation's).
+    (set -C; cat proxy-config.example.json > "$PROXY_CONFIG") || die 'Cannot create proxy-config.json'
+    chmod 600 "$PROXY_CONFIG"
+    printf '%s\n' 'Created proxy-config.json from example.'
+fi
+[ -f "$PROXY_CONFIG" ] && [ ! -L "$PROXY_CONFIG" ] || die 'Proxy config must be a regular file.'
+PROXY_FIELDS=$(python3 - "$PROXY_CONFIG" <<'PY'
+import json, os, re, stat, sys
+from urllib.parse import urlsplit
+try:
+    with open(sys.argv[1], encoding="utf-8-sig") as f:
+        cfg = json.load(f)
+    if not isinstance(cfg, dict) or set(cfg) - {"url", "username", "password"}:
+        raise ValueError()
+    url, user, password = cfg["url"], cfg["username"], cfg.get("password", "")
+    if not all(isinstance(v, str) and not any(ord(c) < 32 or ord(c) == 127 for c in v) for v in (url, user, password)):
+        raise ValueError()
+    u = urlsplit(url)
+    if (u.scheme != "https" or not u.hostname or not u.port
+            or u.username is not None or u.password is not None
+            or u.path not in ("", "/") or u.query or u.fragment
+            or not re.fullmatch(r"[a-zA-Z0-9.:-]+", u.hostname)
+            or not user.strip() or any(c.isspace() for c in url)):
+        raise ValueError()
+    if password and os.name == "posix" and stat.S_IMODE(os.stat(sys.argv[1]).st_mode) & 0o077:
+        raise PermissionError()
+    print(u.scheme, u.hostname, u.port, user, password, "END", sep="\n")
+except PermissionError:
+    sys.exit("Proxy config permissions unsafe; run chmod 600 proxy-config.json")
+except (OSError, ValueError, TypeError, KeyError):
+    sys.exit("Invalid proxy-config.json: expected HTTPS url with explicit port, username, optional password")
+PY
+) || die 'Proxy configuration validation failed.'
+{
+    IFS= read -r PROXY_SCHEME
+    IFS= read -r PROXY_HOST
+    IFS= read -r PROXY_PORT
+    IFS= read -r PROXY_USER
+    IFS= read -r CONFIG_PASSWORD
+    IFS= read -r CONFIG_END
+} <<EOF
+$PROXY_FIELDS
+EOF
+unset PROXY_FIELDS
+[ "$CONFIG_END" = END ] || die 'Invalid proxy configuration fields.'
+unset CONFIG_END
+if [ "$PASSWORD_OVERRIDE" = 0 ]; then PASSWORD=$CONFIG_PASSWORD; fi
+unset CONFIG_PASSWORD
+if [ "$CHECK_CONFIG" = 1 ]; then
+    unset PASSWORD
+    printf '%s\n' 'Proxy config valid (credentials not displayed).'
+    exit 0
+fi
 case "$PROJECT" in ''|*[!a-z0-9_-]*|[-_]*) die 'Invalid Compose project name.' ;; esac
 [ "$(id -u)" = 0 ] || die 'Run as root (Linux Docker Engine, systemd).'
 for bin in docker dockerd systemctl python3 curl sha256sum flock mktemp stat cmp; do
@@ -129,7 +192,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 # Encode userinfo, including special characters in the password.
-PROXY=$(printf '%s' "$PASSWORD" | python3 -c 'import sys,urllib.parse; print(sys.argv[4]+"://"+urllib.parse.quote(sys.argv[1],safe="")+":"+urllib.parse.quote(sys.stdin.read(),safe="")+"@"+sys.argv[2]+":"+sys.argv[3])' "$PROXY_USER" "$PROXY_HOST" "$PROXY_PORT" "$PROXY_SCHEME")
+PROXY=$(printf '%s' "$PASSWORD" | python3 -c 'import sys,urllib.parse; print(sys.argv[4]+"://"+urllib.parse.quote(sys.argv[1],safe="")+":"+urllib.parse.quote(sys.stdin.read(),safe="")+"@"+("["+sys.argv[2]+"]" if ":" in sys.argv[2] else sys.argv[2])+":"+sys.argv[3])' "$PROXY_USER" "$PROXY_HOST" "$PROXY_PORT" "$PROXY_SCHEME")
 unset PASSWORD
 printf '%s\n' 'Testing authenticated HTTPS proxy and HTTPS access...'
 proxy_curl() {
@@ -140,7 +203,11 @@ status=$(proxy_curl --silent --show-error --connect-timeout 10 --max-time 30 -o 
 [ "$status" = 401 ] || [ "$status" = 200 ] || die "Docker Registry probe returned HTTP $status."
 proxy_curl --fail --silent --show-error --connect-timeout 10 --max-time 30 -o /dev/null https://auth.docker.io/token?service=registry.docker.io\&scope=repository:library/node:pull
 proxy_curl --fail --silent --show-error --connect-timeout 10 --max-time 30 -o /dev/null https://registry.npmjs.org/
-printf '%s\n' 'Proxy probes passed.'
+# QQ adds a GHCR uv image and locked Python dependencies.
+status=$(proxy_curl --silent --show-error --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' https://ghcr.io/v2/)
+[ "$status" = 401 ] || [ "$status" = 200 ] || die "GHCR probe returned HTTP $status."
+proxy_curl --fail --silent --show-error --connect-timeout 10 --max-time 30 -o /dev/null https://pypi.org/simple/
+printf '%s\n' 'Proxy probes passed: Docker Hub, npm, GHCR, PyPI.'
 # Temporary daemon config contains proxy credentials; protect and restore it.
 if [ -f "$CONFIG" ]; then
     ORIGINAL_EXISTS=1
@@ -188,20 +255,30 @@ for field in HTTPProxy HTTPSProxy; do
     docker info --format "{{.$field}}" | python3 -c 'import sys,urllib.parse; u=urllib.parse.urlsplit(sys.stdin.read().strip()); sys.exit(0 if u.scheme==sys.argv[3] and u.hostname==sys.argv[1] and u.port==int(sys.argv[2]) else 1)' "$PROXY_HOST" "$PROXY_PORT" "$PROXY_SCHEME" || die "Docker daemon $field was not activated."
 done
 # External HTTPS proxy works over normal build networking.
-printf '%s\n' 'Building all Compose images through authenticated HTTPS proxy...'
+if [ "$QQ_ONLY" = 1 ]; then
+    set -- music-qq music-service
+    printf '%s\n' 'Building QQ and gateway images through authenticated HTTPS proxy...'
+else
+    set --
+    printf '%s\n' 'Building all Compose images through authenticated HTTPS proxy...'
+fi
 (
     export HTTP_PROXY="$PROXY" HTTPS_PROXY="$PROXY" http_proxy="$PROXY" https_proxy="$PROXY"
     export NO_PROXY=localhost,127.0.0.1,::1 no_proxy=localhost,127.0.0.1,::1
     unset ALL_PROXY all_proxy
-    docker compose -p "$PROJECT" -f compose.yaml --progress plain build --builder default         --build-arg HTTP_PROXY --build-arg HTTPS_PROXY         --build-arg http_proxy --build-arg https_proxy         --build-arg NO_PROXY --build-arg no_proxy
+    docker compose -p "$PROJECT" -f compose.yaml --progress plain build --builder default         --build-arg HTTP_PROXY --build-arg HTTPS_PROXY         --build-arg http_proxy --build-arg https_proxy         --build-arg NO_PROXY --build-arg no_proxy "$@"
 )
-printf '%s\n' 'All images built successfully.'
+printf '%s\n' 'Selected images built successfully.'
 # Restore before starting/updating project containers, so no build proxy persists.
 restore_docker || die 'Failed to restore original Docker configuration; refusing to start services.'
 if [ "$BUILD_ONLY" = 1 ]; then
     printf '%s\n' 'Build only: no Compose containers were started or recreated.'
     exit 0
 fi
-docker compose -p "$PROJECT" -f compose.yaml up -d --no-build --pull never
+if [ "$QQ_ONLY" = 1 ]; then
+    docker compose -p "$PROJECT" -f compose.yaml up -d --no-build --pull never --no-deps music-qq music-service
+else
+    docker compose -p "$PROJECT" -f compose.yaml up -d --no-build --pull never
+fi
 docker compose -p "$PROJECT" -f compose.yaml ps
 printf '%s\n' 'Deployment completed. The web-admin directory remains hosted by Nginx/Caddy.'

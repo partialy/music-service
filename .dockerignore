@@ -12,3 +12,6 @@ sdk
 !server/.env.example
 music-kg/upstream
 music-engine/vendor
+
+proxy-config.json
+**/proxy-config.json

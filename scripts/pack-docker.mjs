@@ -218,8 +218,12 @@ function main() {
   buildAdmin(options);
 
   console.log(`清理输出目录：${OUT_DIR}`);
-  fs.rmSync(OUT_DIR, { recursive: true, force: true });
+  // Keep local deployment configuration intact; never copy credentials from deploy/.
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  for (const entry of fs.readdirSync(OUT_DIR)) {
+    if (entry === 'proxy-config.json') continue;
+    fs.rmSync(path.join(OUT_DIR, entry), { recursive: true, force: true });
+  }
 
   const rootFiles = ['.dockerignore', '.env.example', 'compose.yaml', 'DEPLOYMENT.md', 'Dockerfile', 'README.md'];
   for (const fileName of rootFiles) {
@@ -230,7 +234,7 @@ function main() {
     path.join(OUT_DIR, 'nginx.conf.example'),
   );
 
-  for (const name of ['dockerStart.sh', 'PROXY-DEPLOY.md']) {
+  for (const name of ['dockerStart.sh', 'PROXY-DEPLOY.md', 'proxy-config.example.json']) {
     copyFileNormalized(path.join(ROOT_DIR, 'deploy', name), path.join(OUT_DIR, name));
   }
 
