@@ -180,6 +180,7 @@ docker compose -p music-service ps
 # Docker 后端直连验收
 curl -fsS http://127.0.0.1:3200/api/v1/health
 curl -fsS http://127.0.0.1:3200/api/v1/lib/platform/list
+curl -fsS http://127.0.0.1:3200/qq/openapi.json
 
 # 宿主机反代验收（将 80 替换为实际站点地址与端口）
 curl -fsS http://127.0.0.1/api/v1/health

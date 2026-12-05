@@ -1,6 +1,7 @@
 FROM node:22-bookworm AS build
 WORKDIR /app
 COPY server/package*.json ./server/
+ENV SCARF_ANALYTICS=false
 RUN npm ci --prefix server
 COPY server ./server
 RUN npm run build --prefix server && npm prune --omit=dev --prefix server

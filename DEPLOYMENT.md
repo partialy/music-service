@@ -1,6 +1,6 @@
 # music-service Docker Compose 手动部署指南
 
-适用于 Linux Docker 服务器，包含 Server、Go、KG、WY、KG Lite 五个容器服务，以及宿主机独立托管的 `web-admin` 静态前端。以下示例使用服务器 192.168.9.18、SSH 端口 22、部署目录 /opt/music-service，首次部署前确认端口和目录未被其他项目使用。
+适用于 Linux Docker 服务器，包含 Server、Go、KG、WY、KG Lite、QQ Python 六个容器服务，以及宿主机独立托管的 `web-admin` 静态前端。以下示例使用服务器 192.168.9.18、SSH 端口 22、部署目录 /opt/music-service，首次部署前确认端口和目录未被其他项目使用。
 
 ## 1. 服务架构
 
@@ -12,12 +12,13 @@
 | music-kg | Docker 容器 | 不映射 | KuGouMusicApi 1.6.3 |
 | music-wy | Docker 容器 | 不映射 | NeteaseCloudMusicApi 4.34.1 |
 | music-kg-lite | Docker 容器 | 不映射 | KuGouMusicApi 1.6.3（platform=lite） |
+| music-qq | Docker 容器 | 不映射（内部3205） | QQMusicApi Python 0.9.0 |
 
-`web-admin` 不再合并进 `music-service` Docker 镜像，由宿主机直接托管并反向代理到 `music-service`（3200），5200 仅为本地开发端口。四个引擎通过 Docker 内部网络访问，不需要映射到宿主机。
+`web-admin` 不再合并进 `music-service` Docker 镜像，由宿主机直接托管并反向代理到 `music-service`（3200），5200 仅为本地开发端口。五个引擎通过 Docker 内部网络访问，不需要映射到宿主机。
 
 ## 2. 准备环境
 
-服务器需要 Docker Engine、Docker Compose V2、tar、openssl、curl，且能够访问基础镜像仓库、npm/pnpm 依赖源。建议首次构建预留至少 4 GB 内存和 10 GB 可用磁盘（经验建议，并非硬性要求）。服务器不需要安装 Node.js、Go、MySQL 或 Redis。
+服务器需要 Docker Engine、Docker Compose V2、tar、openssl、curl，且能够访问基础镜像仓库、npm/pnpm、uv/Python 依赖源。建议首次构建预留至少 4 GB 内存和 10 GB 可用磁盘（经验建议，并非硬性要求）。服务器不需要安装 Node.js、Go、MySQL 或 Redis。
 
 登录 Linux 后执行：
 
@@ -48,7 +49,7 @@ Set-Location 'E:\Projects\GIt\music-service'
 
 脚本会自动构建 `admin` 并输出到 `E:\Projects\GIt\music-service\release\docker`，包含：
 - `web-admin/`：已打包的 Admin 静态页面（由原 `admin` 拆分并预编译，不再打入 Docker）
-- `server/`、`music-engine/`、`music-kg/`、`music-wy/`、`upstream-sources/`
+- `server/`、`music-engine/`、`music-kg/`、`music-wy/`、`music-qq/`、`upstream-sources/`
 - `compose.yaml`、`Dockerfile`、`.dockerignore`、`.env.example`、`nginx.conf.example`、`部署说明.md`
 
 将整个 `release/docker` 目录通过 SFTP/SCP 上传到服务器 `/opt/music-service`（保留隐藏文件 `.env.example`、`.dockerignore`）。
@@ -67,7 +68,7 @@ sha256sum -c SHA256SUMS
 cd ..
 ```
 
-目录中应包含 `compose.yaml`、`Dockerfile`、`.env.example`、`nginx.conf.example`、`web-admin/`、`server/`、`music-engine/`、`music-kg/`、`music-wy/`、`upstream-sources/`。全部源码校验应为 OK。
+目录中应包含 `compose.yaml`、`Dockerfile`、`.env.example`、`nginx.conf.example`、`web-admin/`、`server/`、`music-engine/`、`music-kg/`、`music-wy/`、`music-qq/`、`upstream-sources/`。全部源码校验应为 OK。
 
 ## 4. 创建生产环境配置
 
@@ -308,3 +309,16 @@ KG、KG Lite 镜像本体不需修改。
 Cookie 配置及 Go 响应 Cookie 更新需要重建主服务与 Go 服务（沿用 .env）：
 
     docker compose -p music-service up -d --build music-service music-go
+
+## QQ Python 子服务增量部署
+
+保留现有 .env 和 music-data；新增 music-qq-device 命名卷保存设备状态，不发布 3205。宿主机反代按 nginx.conf.example 增加 /qq/**（/api/v1/ 和 /proxy/** 已覆盖）。上传完整发布目录后仅重建 QQ 与网关：
+
+    docker compose -p music-service config --quiet
+    docker compose -p music-service up -d --build --no-deps music-qq music-service
+    docker compose -p music-service ps
+    docker compose -p music-service logs --tail=100 music-qq music-service
+    curl -fsS http://127.0.0.1:3200/qq/openapi.json
+    curl -fsS http://127.0.0.1:3200/api/v1/admin/music/engine/qq
+
+同步 web-admin/ 与宿主机 Nginx，验证原版接口文档 QQ 选项及服务状态。Pisa Music 使用原有签名网关的 /music-service/qq/**，显式本人 Cookie；不复制贡献凭据到 music-service 托管配置。Linux 构建及生产网关联调仍需实际验收，不能用本地 Windows 运行代替。回滚使用旧网关镜像，保留数据库和卷，原 Go QQ 不受影响。
