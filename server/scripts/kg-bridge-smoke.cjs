@@ -59,7 +59,7 @@ async function main() {
     assert.equal(seen.at(-1).cookie, 'token=ignored-secret');
     assert.equal((await request('/proxy/kg/search?keywords=leak')).status, 502);
     const fail = await (await request('/kg/search?keywords=fail')).json();
-    assert.equal(fail.data.error_code, 152);
+    assert.deepEqual(fail, { status: 0, error_code: 152 });
     const health = await (await request('/admin/music/engine/kg')).json();
     assert.equal(health.data.available, true);
     assert.equal((await request('/admin/credentials/kg/test?adapter=kg', { method: 'POST' })).status, 200);

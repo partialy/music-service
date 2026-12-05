@@ -89,12 +89,13 @@ export function mountHttpGatewayServices(app: Express, deps: GatewayPipelineDeps
 
   for (const service of deps.services) {
     if (service.protocol !== 'http') continue;
-    const mounts: Array<{ prefix: string; wrapEnvelope: boolean; proxyMode: boolean }> = [
-      { prefix: service.v1MountPrefix, wrapEnvelope: service.v1WrapEnvelope ?? true, proxyMode: false },
-      { prefix: service.v1ProxyPrefix, wrapEnvelope: service.v1WrapEnvelope ?? true, proxyMode: true },
+    const v1WrapEnvelope = service.v1WrapEnvelope ?? true;
+    const mounts: Array<{ prefix: string; wrapEnvelope: boolean; proxyMode: boolean; streamDirect?: boolean }> = [
+      { prefix: service.v1MountPrefix, wrapEnvelope: v1WrapEnvelope, proxyMode: false, streamDirect: service.v1StreamDirect },
+      { prefix: service.v1ProxyPrefix, wrapEnvelope: v1WrapEnvelope, proxyMode: true },
     ];
     if (service.rawMountPrefix) {
-      mounts.push({ prefix: service.rawMountPrefix, wrapEnvelope: false, proxyMode: false });
+      mounts.push({ prefix: service.rawMountPrefix, wrapEnvelope: false, proxyMode: false, streamDirect: true });
     }
     if (service.rawProxyPrefix) {
       mounts.push({ prefix: service.rawProxyPrefix, wrapEnvelope: false, proxyMode: true });
@@ -121,6 +122,7 @@ export function mountHttpGatewayServices(app: Express, deps: GatewayPipelineDeps
             service,
             mountPrefix: mount.prefix,
             wrapEnvelope: mount.wrapEnvelope,
+            streamDirect: mount.streamDirect ?? false,
             proxyMode: mount.proxyMode,
           },
         );

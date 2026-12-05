@@ -4,11 +4,11 @@
 
 普通代理与托管代理均按原版路径转发，不再要求逐个注册业务接口。
 
-| 引擎 | 普通代理 | 托管代理 |
+| 引擎 | 直连 | 托管代理 |
 | --- | --- | --- |
-| KG | /api/v1/kg/** | /api/v1/proxy/kg/** |
-| KG Lite | /api/v1/kg-lite/** | /api/v1/proxy/kg-lite/** |
-| WY | /api/v1/wy/** | /api/v1/proxy/wy/** |
+| KG | /kg/**、/api/v1/kg/** | /proxy/kg/**、/api/v1/proxy/kg/** |
+| KG Lite | /kg-lite/**、/api/v1/kg-lite/** | /proxy/kg-lite/**、/api/v1/proxy/kg-lite/** |
+| WY | /wy/**、/api/v1/wy/** | /proxy/wy/**、/api/v1/proxy/wy/** |
 
 接口名、参数、业务请求方法与原版一致。统一目录中的单独接口文档只作为常用示例，不是全量路由清单。其他接口查看 Admin 的原版接口文档 /upstream-api-docs。无需为上游新增普通接口修改网关路由。
 
@@ -16,7 +16,7 @@
 
 - 原始查询字符串（含重复参数）、请求方法、JSON、表单、multipart、二进制等请求体直接送到固定子服务。请求体上限 100 MiB，响应上限和超时沿用已有环境变量。
 - Cookie、Authorization、自定义业务请求头原样转发；兼容 X-Music-Credential（非空时作为显式 Cookie 覆盖）。原版 query/body Cookie 继续由上游解释，优先使用调用者凭据。
-- JSON 响应保留原始 JSON 文本作为 data（避免大整数精度丢失），HTTP 状态保留原版；外层 success 表示 HTTP 成功（状态小于 400），原生业务状态仍看 data。非 JSON 按原版字节及 Content-Type 返回，不包 JSON；无内容、HEAD 保持无响应体。
+- 直接返回原生响应体、Content-Type 和 HTTP 状态，JSON 保留原始文本及大整数。WY 业务状态读取顶层 code，KG、KG Lite 读取顶层 status 和 error_code。无内容、HEAD 保持无响应体。
 - 仅直连多条 Set-Cookie 分开返回，移除原子服务 Domain，并把 Path 映射到当前代理前缀，避免 KG、KG Lite、WY 和直连/托管路径之间串 Cookie。浏览器根路径限定的 __Host- Cookie 不转发。原版的其他 Cookie 属性保留。
 - HTTP 跳转不自动跟随；同一子服务的 Location 重写到对应代理前缀。连接级头、Host、长度、压缩等由代理处理，不转发网关内部令牌。非 JSON 活动内容使用沙箱隔离，原版交互文档仍走 /upstream-docs。
 - WY 原始任意 API/解密工具路由（/api、/eapi/decrypt）不对外代理；调用者的网络 proxy/PAC 配置不会传到实际网络请求，避免将网关用作网络跳板。

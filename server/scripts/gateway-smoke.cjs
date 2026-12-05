@@ -99,7 +99,7 @@ async function main() {
     const embedCfg = await (await fetch(root + '/api/v1/admin/embed-config')).json();
     assert.deepEqual(embedCfg.data.allowOrigins, [hostA, hostB]);
 
-    // 2. 分层缓存 + 透传(/wy/*) 与 包壳(/api/v1/wy/*) 共享缓存 + query 参数顺序归一化
+    // 2. /wy 与 /api/v1/wy 共享原生响应缓存，查询参数顺序归一化
     const r1 = await fetch(root + '/wy/search?b=2&keywords=jay&a=1&timestamp=111');
     assert.equal(r1.status, 200);
     assert.equal(r1.headers.get('x-cache'), 'MISS');
@@ -110,9 +110,7 @@ async function main() {
     const r2 = await fetch(root + '/api/v1/wy/search?a=1&keywords=jay&b=2&timestamp=999');
     assert.equal(r2.status, 200);
     assert.equal(r2.headers.get('x-cache'), 'HIT');
-    const b2 = await r2.json();
-    assert.equal(b2.code, 0);
-    assert.equal(b2.data.call, b1.call);
+    assert.deepEqual(await r2.json(), b1);
     assert.equal(upstreamCalls, callAfterFirst, 'V1 request must reuse raw passthrough cache');
 
     // 3. 携带私有 Cookie 强制 BYPASS，绝不命中也不污染共享缓存

@@ -174,7 +174,7 @@ curl -fsS -o /dev/null -w 'KG docs HTTP %{http_code}\n' "$BASE/upstream-docs/kg/
 curl -fsS -o /dev/null -w 'WY docs HTTP %{http_code}\n' "$BASE/upstream-docs/wy/docs/"
 ```
 
-检查标准：主服务 health 返回成功；Go 平台列表包含 13 个音源；KG/KG Lite/WY 引擎状态 available=true；三个热搜接口 HTTP 成功且原生业务状态正常（KG/KG Lite data.status=1、WY data.code=200）；文档入口返回 HTTP 200。最后使用浏览器打开 Admin，检查原版文档的 iframe 能否加载正文。
+检查标准：主服务 health 返回成功；Go 平台列表包含 13 个音源；KG/KG Lite/WY 引擎状态 available=true；三个热搜接口 HTTP 成功且原生业务状态正常（KG/KG Lite 顶层 status=1、WY 顶层 code=200）；文档入口返回 HTTP 200。最后使用浏览器打开 Admin，检查原版文档的 iframe 能否加载正文。
 
 如果 3200 已被占用，可在根目录 `.env` 设置 `PORT=13200`，再执行 `docker compose -p music-service up -d music-service`。对外访问、容器监听和 Nacos 注册均使用 13200。Go、酷狗、酷狗概念版和网易引擎继续使用各自的内部端口。
 
@@ -298,7 +298,7 @@ docker compose -p music-service ps
 
 ## 12. JS 通用代理更新
 
-KG、WY、KG Lite 普通业务请求按原版路径转发，托管模式优先使用调用者 Cookie；服务器托管账号仅用于已确认的只读操作。原生 JSON 包 data，非 JSON 原样透传，多条 Set-Cookie 在直连模式下保留并映射路径，proxy 不返回。参见 server/api-docs/client/music-js/README.md。
+KG、WY、KG Lite 普通业务请求按原版路径转发，托管模式优先使用调用者 Cookie；服务器托管账号仅用于已确认的只读操作。业务响应体及 HTTP 状态原样透传，多条 Set-Cookie 在直连模式下保留并映射路径，proxy 不返回。参见 server/api-docs/client/music-js/README.md。
 
 从旧版更新（沿用 .env 和同一 Compose 项目名）时，需要重建主服务及 WY（WY 启动脚本也有安全边界改动）：
 

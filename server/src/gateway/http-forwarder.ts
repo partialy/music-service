@@ -220,11 +220,12 @@ export interface ForwardOptions {
   service: UpstreamServiceDef;
   mountPrefix: string;
   wrapEnvelope: boolean;
+  streamDirect: boolean;
   proxyMode: boolean;
 }
 
 export async function forwardHttpRequest(req: Request, res: Response, deps: HttpForwarderDeps, opts: ForwardOptions): Promise<void> {
-  const { service, mountPrefix, wrapEnvelope, proxyMode } = opts;
+  const { service, mountPrefix, wrapEnvelope, streamDirect, proxyMode } = opts;
   const queryIndex = req.url.indexOf('?');
   const rawPath = queryIndex < 0 ? req.url : req.url.slice(0, queryIndex);
   const query = queryIndex < 0 ? '' : req.url.slice(queryIndex);
@@ -336,7 +337,7 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
           .send(`{"code":${success ? 0 : -1},"msg":"${success ? 'OK' : 'Upstream request failed'}","data":${raw},"success":${success}}`);
         return;
       }
-      res.status(hit.entry.status).type(hit.entry.contentType).end(hit.entry.body);
+      res.status(hit.entry.status).set('Content-Type', hit.entry.contentType).end(hit.entry.body);
       return;
     }
     res.locals.cacheStatus = 'MISS';
@@ -345,7 +346,7 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
   }
 
   // 2. 纯透传 + 直连 + 不缓存 -> 零拷贝流式转发
-  if (!wrapEnvelope && !managed && !cacheable && !proxyMode) {
+  if (streamDirect && !wrapEnvelope && !managed && !cacheable && !proxyMode) {
     const release = deps.guards.acquire(service.id);
     try {
       const { status, upstreamMs } = await streamDirectUpstream(target, req, res, headers, service.timeoutMs, mountPrefix);
@@ -432,7 +433,7 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
     if (cacheable && isCacheablePayload(service.id, status, contentType, rawBuffer, tier === 'playUrl')) {
       deps.cache.set(
         cacheKey,
-        { status, contentType: 'application/json; charset=utf-8', body: rawBuffer, service: service.id, path: route },
+        { status, contentType, body: rawBuffer, service: service.id, path: route },
         ttlSec,
       );
     }
@@ -448,7 +449,7 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
       return;
     }
     res.removeHeader('Content-Encoding');
-    res.status(status).type('application/json').end(rawBuffer);
+    res.status(status).set('Content-Type', contentType).end(rawBuffer);
     return;
   }
 

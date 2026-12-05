@@ -29,7 +29,7 @@ Go 1.25+、Node 22+。分别启动：
 
 ## 接口与验证
 
-三个 JS 引擎使用通用转发，原版路径、请求方法、请求体和 Cookie 无需逐项登记；原生 JSON 包裹 data，非 JSON 原样返回。详见 [JS 通用代理约定](server/api-docs/client/music-js/README.md)。
+三个 JS 引擎使用通用转发，原版路径、请求方法、请求体和 Cookie 无需逐项登记；直连和托管路由直接返回原生响应体及 HTTP 状态。详见 [JS 通用代理约定](server/api-docs/client/music-js/README.md)。
 - /api/v1/kg/**：独立 KG 原版 HTTP；/api/v1/proxy/kg/**：通用代理，调用者 Cookie 优先，已确认的只读查询可读取 kg/adapter=kg 独立托管凭据。
 - /api/v1/wy/**：独立 WY 原版 HTTP；/api/v1/proxy/wy/**：通用代理，调用者 Cookie 优先，已确认的只读查询可读取 wy/adapter=wy 专属凭据。
 - /api/v1/kg-lite/**：独立酷狗概念版原生 HTTP；/api/v1/proxy/kg-lite/**：通用代理，调用者 Cookie 优先，已确认的只读查询可读取 kg/adapter=kg-lite 专属凭据，不回退普通 KG 或 Go。

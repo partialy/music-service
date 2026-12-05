@@ -50,7 +50,7 @@ async function main() {
     assert.equal(seen.at(-1).cookie, 'token=ignored-secret');
     assert.equal((await request('/proxy/wy/search?keywords=leak')).status, 502);
     const fail = await (await request('/wy/search?keywords=fail')).json();
-    assert.equal(fail.data.code, 400);
+    assert.equal(fail.code, 400);
     const health = await (await request('/admin/music/engine/wy')).json();
     assert.equal(health.data.available, true);
     assert.equal((await request('/admin/credentials/wy/test?adapter=wy', { method: 'POST' })).status, 200);

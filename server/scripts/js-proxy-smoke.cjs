@@ -7,6 +7,8 @@ const { loadConfig } = require('../dist/config/env');
 const { buildServices } = require('../dist/index');
 const { openDatabase } = require('../dist/db/database');
 
+const nativeBody = '{"code":200,"status":1,"native":9007199254740993}';
+
 async function main() {
   const seen = [];
   const mocks = [];
@@ -21,12 +23,12 @@ async function main() {
       const p = req.url.split('?')[0];
       if (p === '/binary') { res.setHeader('Content-Type', 'application/octet-stream'); return res.end(body); }
       if (p === '/redirect') { res.writeHead(302, { Location: '/native/test?next=1' }); return res.end(); }
-      if (p === '/not-found') { res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end('{"code":404}'); }
+      if (p === '/not-found') { res.writeHead(404, { 'Content-Type': 'application/problem+json' }); return res.end('{"code":404}'); }
       if (p === '/compressed') { res.setHeader('Content-Type', 'application/json'); res.setHeader('Content-Encoding', 'gzip'); return res.end(gzipSync('{"code":200,"native":9007199254740993}')); }
       res.setHeader('Content-Type', 'application/json');
       if (req.url.includes('keywords=leak')) return res.end('{"cookie":"managed-secret"}');
       res.statusCode = p === '/native/test' ? 201 : 200;
-      res.end('{"code":200,"status":1,"native":9007199254740993}');
+      res.end(nativeBody);
     }).listen(0, '127.0.0.1');
     await once(mock, 'listening');
     mocks.push(mock);
@@ -56,7 +58,7 @@ async function main() {
         body,
       });
       assert.equal(r.status, 201);
-      assert.match(await r.text(), /"data":\{"code":200,"status":1,"native":9007199254740993\}/);
+      assert.equal(await r.text(), nativeBody);
       const last = seen.at(-1);
       assert.equal(last.engine, engine);
       assert.equal(last.method, 'POST');
@@ -78,7 +80,7 @@ async function main() {
         body,
       });
       assert.equal(rawRes.status, 201);
-      assert.equal(await rawRes.text(), '{"code":200,"status":1,"native":9007199254740993}');
+      assert.equal(await rawRes.text(), nativeBody);
 
       const buf = Buffer.from([0, 1, 2, 255]);
       const binary = await request(direct + '/binary', { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: buf });
@@ -88,7 +90,8 @@ async function main() {
       assert.equal(redirect.headers.get('location'), '/api/v1/' + engine + '/native/test?next=1');
       const missing = await request(direct + '/not-found');
       assert.equal(missing.status, 404);
-      assert.deepEqual((await missing.json()).data, { code: 404 });
+      assert.equal(missing.headers.get('content-type'), 'application/problem+json');
+      assert.deepEqual(await missing.json(), { code: 404 });
       const compressed = await request(direct + '/compressed');
       assert.equal(compressed.headers.get('content-encoding'), null);
       assert.match(await compressed.text(), /9007199254740993/);
@@ -105,6 +108,7 @@ async function main() {
       assert.equal(shared.status, 200);
       assert.equal(seen.at(-1).headers.cookie, 'token=managed-secret');
       assert.equal(shared.headers.getSetCookie().length, 0);
+      assert.equal(await shared.text(), nativeBody);
 
       // 托管代理：POST 无个人 Cookie 被只读策略拒绝 403
       const sharedPost = await request(proxy + '/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"keywords":"test"}' });
@@ -115,6 +119,7 @@ async function main() {
       assert.equal(caller.status, 201);
       assert.equal(seen.at(-1).headers.cookie, 'caller=own-value');
       assert.equal(caller.headers.getSetCookie().length, 0);
+      assert.equal(await caller.text(), nativeBody);
 
       const ownQuery = await request(proxy + '/search?keywords=test&cookie=caller%3Down');
       assert.equal(ownQuery.status, 200);
@@ -134,7 +139,7 @@ async function main() {
     assert.equal((await request('/wy/api?uri=/api/example')).status, 403);
     assert.equal((await request('/wy/%61pi')).status, 403);
     assert.equal(seen.length, before);
-    console.log('JS generic proxy smoke passed: raw passthrough, v1 envelope, trace id, policy blacklist, leak guard, logs');
+    console.log('JS generic proxy smoke passed: native responses, trace id, policy blacklist, leak guard, logs');
   } finally {
     services.logger.stop();
     await new Promise((r) => server.close(r));

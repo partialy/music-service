@@ -13,4 +13,5 @@
 - 音源接口的内网联调原始响应存放在 `docs/data/`，接口目录见 `server/api-docs/`。
 - 管理端接口不校验跨域来源，也不强制 HTTPS 登录；会话 Cookie 的 `Secure` 仅跟随实际 HTTPS 请求，网络边界与访问认证由宿主机网关负责。
 
+- WY、KG、KG Lite 的直连和托管路由直接返回子服务的响应体及 HTTP 状态。包括短路径和 /api/v1 路径，托管响应仍执行凭据泄漏检查。
 - QQ Python 0.9.0 通过 music-qq:3205；四套 /qq、/proxy/qq、/api/v1/qq、/api/v1/proxy/qq 保留原生响应，不增加 envelope；qq 独立于 lib-qq，凭据适配仅作用于 QQ Python。个人校验必须显式本人 Cookie，禁用共享回退，原 Go QQ 不改。

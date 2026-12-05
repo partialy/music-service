@@ -14,6 +14,7 @@ export interface UpstreamServiceDef {
   rawProxyPrefix?: string;
   v1MountPrefix: string;
   v1WrapEnvelope?: boolean;
+  v1StreamDirect?: boolean;
   v1ProxyPrefix: string;
   defaultPlatform?: string;
   credentialAdapter?: string;
@@ -42,6 +43,7 @@ export function buildServiceRegistry(config: AppConfig): UpstreamServiceDef[] {
       rawProxyPrefix: '/proxy/kg',
       v1MountPrefix: '/api/v1/kg',
       v1ProxyPrefix: '/api/v1/proxy/kg',
+      v1WrapEnvelope: false,
       defaultPlatform: 'kg',
       credentialAdapter: 'kg',
       version: '1.6.3',
@@ -61,6 +63,7 @@ export function buildServiceRegistry(config: AppConfig): UpstreamServiceDef[] {
       rawProxyPrefix: '/proxy/kg-lite',
       v1MountPrefix: '/api/v1/kg-lite',
       v1ProxyPrefix: '/api/v1/proxy/kg-lite',
+      v1WrapEnvelope: false,
       defaultPlatform: 'kg',
       credentialAdapter: 'kg-lite',
       version: '1.6.3',
@@ -80,6 +83,7 @@ export function buildServiceRegistry(config: AppConfig): UpstreamServiceDef[] {
       rawProxyPrefix: '/proxy/wy',
       v1MountPrefix: '/api/v1/wy',
       v1ProxyPrefix: '/api/v1/proxy/wy',
+      v1WrapEnvelope: false,
       defaultPlatform: 'wy',
       credentialAdapter: 'wy',
       version: '4.34.1',
@@ -100,6 +104,7 @@ export function buildServiceRegistry(config: AppConfig): UpstreamServiceDef[] {
       v1MountPrefix: '/api/v1/qq',
       v1ProxyPrefix: '/api/v1/proxy/qq',
       v1WrapEnvelope: false,
+      v1StreamDirect: true,
       defaultPlatform: 'qq',
       credentialAdapter: 'qq',
       version: '0.9.0',

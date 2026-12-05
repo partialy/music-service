@@ -14,6 +14,6 @@ GET /api/v1/wy/top/song?type=0&limit=20
 
 ### 响应
 
-NeteaseCloudMusicApi 4.34.1 原生 JSON 整体作为 data，保留原生 code 及业务字段。外层 success 表示 HTTP 成功；业务状态以 data 为准。HTTP 400 参数错误，502 上游/不安全响应，503 服务或凭据不可用，504 超时。保留原生 HTTP 状态；直连透传多条 Set-Cookie（作用域映射），全部 proxy 路径不返回 Set-Cookie。实际可用性取决于网络、账号权限和上游。仅处理授权内容。
+直接返回 NeteaseCloudMusicApi 4.34.1 原生响应，业务状态读取顶层 code。HTTP 400 参数错误，502 上游/不安全响应，503 服务或凭据不可用，504 超时。保留原生 HTTP 状态；直连透传多条 Set-Cookie（作用域映射），全部 proxy 路径不返回 Set-Cookie。实际可用性取决于网络、账号权限和上游。仅处理授权内容。
 
 通用原生转发规则见 [JS 代理约定](../music-js/README.md)。本页为常用示例，不代表完整参数或方法限制。
