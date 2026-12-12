@@ -13,6 +13,7 @@ import type { MemoryLruCache } from './cache/memory-lru';
 import type { Singleflight } from './cache/singleflight';
 import { createGoRpcRouter } from './go-rpc-adapter';
 import { forwardHttpRequest } from './http-forwarder';
+import { handleSongMetadata } from './song-metadata';
 import type { ServiceGuardRegistry } from './resilience/circuit-breaker';
 import { createGatewayRateLimiter } from './resilience/rate-limiter';
 
@@ -106,6 +107,11 @@ export function mountHttpGatewayServices(app: Express, deps: GatewayPipelineDeps
       router.use(publicCors);
       router.use(createTraceAndLogMiddleware(service.id, mount.proxyMode ? 'proxy' : 'direct', deps.logger));
       router.use(rateLimit);
+      if (mount.prefix === service.v1MountPrefix || mount.prefix === service.v1ProxyPrefix) {
+        router.get(['/user/favorite/songs', '/song/quality'], async (req, res) => {
+          await handleSongMetadata(req, res, service, deps.guards, deps.cache, deps.singleflight, deps.systemConfig.get().cacheEnabled);
+        });
+      }
       router.use(async (req, res) => {
         await forwardHttpRequest(
           req,

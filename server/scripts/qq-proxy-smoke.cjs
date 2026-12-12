@@ -32,6 +32,10 @@ async function main() {
     const path = new URL(req.url, 'http://localhost').pathname;
     if (path === '/openapi.json') return res.end('{"openapi":"3.1.0","info":{"title":"QQ","version":"0.9.0"},"paths":{"/user/get_vip_info":{"get":{}}}}');
     if (path === '/login/check_expired') return res.end(JSON.stringify(expiryResponse));
+    if (path === '/song/query_song') return res.end('{"code":0,"data":{"tracks":[{"id":123,"mid":"abc","file":{"size_128mp3":100,"size_flac":0}}]}}');
+    if (path === '/user/1234567890123456789/created_songlists') return res.end('{"code":0,"data":{"playlists":[{"id":987,"dirid":201,"uin":1234567890123456789}]}}');
+    if (path === '/songlist/987/detail') return res.end('{"code":0,"data":{"info":{"creator":{"musicid":1234567890123456789,"encrypt_uin":"enc"}}}}');
+    if (path === '/user/enc/fav/songs') return res.end('{"code":0,"data":{"songs":[{"mid":"abc","name":"demo","interval":30}],"total":1}}');
     if (path === '/user/get_vip_info') return res.end('{"code":0,"msg":"ok","data":{"svip":1}}');
     if (path === '/fail') {res.statusCode=422; return res.end('{"code":-1,"msg":"bad","data":null}');}
     if (path === '/cookie-test') {res.setHeader('Set-Cookie',['a=1; Path=/','b=2; Path=/']); return res.end('{"code":0,"data":{}}');}
@@ -56,6 +60,30 @@ async function main() {
       assert.equal(calls.at(-1).cookie,normalized);
       assert.equal(res.headers.get('x-cache'),'BYPASS');
     }
+    const qualityUrl=root+'/api/v1/qq/song/quality?mid=abc';
+    const beforeQuality=calls.length;
+    const quality=await (await fetch(qualityUrl)).json();
+    assert.equal(quality.code,0);
+    assert.equal(quality.data.qualities.find(x=>x.quality==='standard').exists,true);
+    assert.equal(quality.data.qualities.find(x=>x.quality==='lossless').exists,false);
+    assert.deepEqual(await (await fetch(qualityUrl)).json(),quality);
+    assert.equal(calls.length,beforeQuality+1);
+    await fetch(qualityUrl,{headers:{'X-Music-Credential':raw}});
+    assert.equal(calls.length,beforeQuality+2);
+    const favoriteUrl=root+'/api/v1/proxy/qq/user/favorite/songs?offset=0&limit=2';
+    const beforeFavorite=calls.length;
+    assert.equal((await fetch(favoriteUrl)).status,401);
+    assert.equal(calls.length,beforeFavorite);
+    for(let i=0;i<2;i++) {
+      const r=await fetch(favoriteUrl,{headers:{'X-Music-Credential':raw}});
+      assert.equal(r.status,200);
+      assert.equal(r.headers.get('cache-control'),'private, no-store');
+      const favorite=await r.json();
+      assert.equal(favorite.data.list[0].id,'abc');
+      assert.equal(favorite.data.total,1);
+      assert.equal(favorite.data.hasMore,false);
+    }
+    assert.equal(calls.length,beforeFavorite+8);
     const exp = await fetch(root+'/qq/login/check_expired',{headers:{'X-Music-Credential':raw, Cookie:'musicid=42; musickey=other',Authorization:'Bearer internal'}});
     assert.deepEqual(await exp.json(),{code:0,msg:'ok',data:{expired:false}});
     assert.equal(calls.at(-1).cookie,normalized);assert.equal(calls.at(-1).auth,undefined);

@@ -19,3 +19,5 @@
 - QQ 歌曲楼中楼走匿名 GET `/qq/song/{biz_id}/comments/replies`，由 `music-qq/patches/0004-song-comment-replies.patch` 接入。主评 ID、末条回复序号和分页规则见 [QQ 接口](server/api-docs/client/music-qq/README.md)。
 
 - GitHub Actions ACR: see deploy/ACR-DEPLOY.md. Use one dedicated music-service image repository with server/go/kg/wy/qq tag prefixes; KG Lite shares KG. Main pushes select changed images since the last successful main publication. Build and test all selected images on one runner, then log in once and push with retries. Version tags publish without moving latest. Use compose.acr.yaml for pull-only deployment; keep the original Compose project and volumes.
+
+- 三方红心与单曲音质接口见 server/song-metadata-api.md：个人凭据独立、红心不缓存、匿名音质复用有界 LRU。
