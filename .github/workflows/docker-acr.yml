@@ -1,0 +1,112 @@
+name: Build and Push Music Service Images
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*', 'server-v*', 'go-v*', 'kg-v*', 'wy-v*', 'qq-v*']
+    paths:
+      - 'server/**'
+      - 'Dockerfile'
+      - 'music-engine/**'
+      - 'music-kg/**'
+      - 'music-wy/**'
+      - 'music-qq/**'
+      - 'upstream-sources/**'
+      - '.dockerignore'
+      - '.github/workflows/docker-acr.yml'
+      - '.github/actions/build-and-push-acr/**'
+      - 'scripts/acr-targets.py'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Image to build (KG also serves KG Lite)
+        type: choice
+        options: [all, server, go, kg, wy, qq]
+        default: all
+        required: true
+      version:
+        description: Optional release version (e.g. v1.0.0); empty publishes latest and SHA
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      has_targets: ${{ steps.plan.outputs.has_targets }}
+      version: ${{ steps.plan.outputs.version }}
+      latest: ${{ steps.plan.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select images and validate release version
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+          TARGET: ${{ inputs.target }}
+          VERSION: ${{ inputs.version }}
+        run: python3 scripts/acr-targets.py
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.has_targets == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: build
+    concurrency:
+      group: music-service-acr-${{ matrix.service }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    name: Build & Push ${{ matrix.service }} (linux/amd64)
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source archives
+        run: cd upstream-sources && sha256sum -c SHA256SUMS
+      - name: Prepare tags
+        id: meta
+        env:
+          ACR_REGISTRY: ${{ vars.ACR_REGISTRY || secrets.ACR_REGISTRY }}
+          ACR_NAMESPACE: ${{ vars.ACR_NAMESPACE || secrets.ACR_NAMESPACE }}
+          ACR_RPO_NAME: ${{ vars.ACR_RPO_NAME || secrets.ACR_RPO_NAME }}
+          SERVICE: ${{ matrix.service }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          LATEST: ${{ needs.prepare.outputs.latest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${ACR_REGISTRY:?Missing ACR_REGISTRY}"
+          : "${ACR_NAMESPACE:?Missing ACR_NAMESPACE}"
+          : "${ACR_RPO_NAME:?Missing ACR_RPO_NAME}"
+          REPO="${ACR_REGISTRY}/${ACR_NAMESPACE}/${ACR_RPO_NAME}"
+          if ! [[ "$REPO" =~ ^[a-z0-9.-]+(:[0-9]+)?/[a-z0-9._-]+/[a-z0-9._-]+$ ]]; then
+            echo "::error::Invalid ACR registry/namespace/repository; use a dedicated music-service repository."
+            exit 1
+          fi
+          {
+            echo 'tags<<IMAGE_TAGS'
+            echo "$REPO:$SERVICE-sha-$GITHUB_SHA"
+            if [ -n "$VERSION" ]; then echo "$REPO:$SERVICE-$VERSION"; fi
+            if [ "$LATEST" = true ]; then echo "$REPO:$SERVICE-latest"; fi
+            echo IMAGE_TAGS
+          } >> "$GITHUB_OUTPUT"
+      - name: Build, test and push to ACR
+        uses: ./.github/actions/build-and-push-acr
+        with:
+          context: .
+          dockerfile: ${{ matrix.dockerfile }}
+          cache-scope: music-service-${{ matrix.service }}
+          tags: ${{ steps.meta.outputs.tags }}
+          qq-test: ${{ matrix.service == 'qq' }}
+          acr-registry: ${{ vars.ACR_REGISTRY || secrets.ACR_REGISTRY }}
+          acr-username: ${{ secrets.ACR_USERNAME }}
+          acr-password: ${{ secrets.ACR_PASSWORD }}

@@ -1,0 +1,85 @@
+name: Build and Push Image to Aliyun ACR
+description: Build linux/amd64, test QQ before publishing, and retry ACR pushes
+inputs:
+  context:
+    required: true
+    description: Docker build context
+  dockerfile:
+    required: true
+    description: Dockerfile path
+  cache-scope:
+    required: true
+    description: Independent BuildKit cache scope
+  tags:
+    required: true
+    description: Newline-separated image tags
+  qq-test:
+    required: false
+    default: 'false'
+    description: Run QQ patch regression inside the built image
+  acr-registry:
+    required: true
+    description: Public ACR registry host
+  acr-username:
+    required: true
+    description: ACR username
+  acr-password:
+    required: true
+    description: ACR password
+runs:
+  using: composite
+  steps:
+    - uses: docker/setup-buildx-action@v3
+    - name: Build and load image
+      uses: docker/build-push-action@v6
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.dockerfile }}
+        platforms: linux/amd64
+        load: true
+        push: false
+        provenance: false
+        sbom: false
+        tags: ${{ inputs.tags }}
+        cache-from: type=gha,scope=${{ inputs.cache-scope }}
+        cache-to: type=gha,scope=${{ inputs.cache-scope }},mode=min,ignore-error=true
+    - name: Run QQ regression in built image
+      if: inputs.qq-test == 'true'
+      shell: bash
+      env:
+        IMAGE_TAGS: ${{ inputs.tags }}
+      run: |
+        set -euo pipefail
+        IMAGE=$(printf '%s\n' "$IMAGE_TAGS" | head -n 1)
+        docker run --rm --entrypoint python \
+          -e PYTHONPATH=/app \
+          -v "$GITHUB_WORKSPACE/music-qq:/tests:ro" \
+          "$IMAGE" /tests/test_patches.py
+    - name: Log in to Aliyun ACR
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ inputs.acr-registry }}
+        username: ${{ inputs.acr-username }}
+        password: ${{ inputs.acr-password }}
+    - name: Push tags with timeout and retry
+      shell: bash
+      env:
+        IMAGE_TAGS: ${{ inputs.tags }}
+      run: |
+        set -euo pipefail
+        while IFS= read -r tag; do
+          [ -z "$tag" ] && continue
+          pushed=false
+          for attempt in 1 2 3; do
+            echo "Pushing $tag (attempt $attempt/3)"
+            if timeout 300 docker push "$tag"; then
+              pushed=true
+              break
+            fi
+            sleep 5
+          done
+          if [ "$pushed" != true ]; then
+            echo "::error::Failed to push $tag"
+            exit 1
+          fi
+        done <<< "$IMAGE_TAGS"

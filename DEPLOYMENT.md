@@ -326,3 +326,7 @@ Cookie 配置及 Go 响应 Cookie 更新需要重建主服务与 Go 服务（沿
     curl -fsS http://127.0.0.1:3200/api/v1/admin/music/engine/qq
 
 同步 web-admin/ 与宿主机 Nginx，验证原版接口文档 QQ 选项及服务状态。Pisa Music 使用原有签名网关的 /music-service/qq/**，显式本人 Cookie；不复制贡献凭据到 music-service 托管配置。Linux 构建及生产网关联调仍需实际验收，不能用本地 Windows 运行代替。回滚使用旧网关镜像，保留数据库和卷，原 Go QQ 不受影响。
+
+## ACR image deployment
+
+For prebuilt images use compose.acr.yaml instead of compose.yaml. See ACR-DEPLOY.md in the release directory or deploy/ACR-DEPLOY.md in the source repository. Preserve the same Compose project name, .env, Nacos configuration and data volumes.

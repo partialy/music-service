@@ -237,7 +237,7 @@ function main() {
     fs.rmSync(path.join(OUT_DIR, entry), { recursive: true, force: true });
   }
 
-  const rootFiles = ['.dockerignore', '.env.example', 'compose.yaml', 'DEPLOYMENT.md', 'Dockerfile', 'README.md', NACOS_EXAMPLE];
+  const rootFiles = ['.dockerignore', '.env.example', 'compose.yaml', 'compose.acr.yaml', 'DEPLOYMENT.md', 'Dockerfile', 'README.md', NACOS_EXAMPLE];
   for (const fileName of rootFiles) {
     copyFileNormalized(path.join(ROOT_DIR, fileName), path.join(OUT_DIR, fileName));
   }
@@ -246,7 +246,7 @@ function main() {
     path.join(OUT_DIR, 'nginx.conf.example'),
   );
 
-  for (const name of ['dockerStart.sh', 'PROXY-DEPLOY.md', 'proxy-config.example.json']) {
+  for (const name of ['dockerStart.sh', 'PROXY-DEPLOY.md', 'ACR-DEPLOY.md', 'proxy-config.example.json']) {
     copyFileNormalized(path.join(ROOT_DIR, 'deploy', name), path.join(OUT_DIR, name));
   }
 
