@@ -4,5 +4,8 @@
 ## 本地维护补丁
 - 0001-check-expired-result.patch：只改变过期检查 Web 接口，将布尔结果放在 data.expired；不改变其他 bool 操作。
 - 0002-empty-favorite-albums.patch：修复空收藏专辑的缺失字段，非空异常仍严格校验。
+- 0003-search-response-compat.patch：兼容搜索结果字段差异。
+- 0004-song-comment-replies.patch：按主评论 ID 分页读取歌曲回复，保留引用目标。见[接口约定](../server/api-docs/client/music-qq/README.md)。
+
 构建时解包后按文件名应用，禁止 fuzzy 匹配及静默跳过，原归档 SHA256 不变。test_patches.py 在已安装锁定依赖的补丁源码目录运行（设置 PYTHONPATH 为该目录）。
 升级应同时重建 music-service 与 music-qq；新版 Admin 检测不把旧版歧义响应解释为有效或过期。

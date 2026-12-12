@@ -1,0 +1,103 @@
+--- a/qqmusic_api/models/comment.py
++++ b/qqmusic_api/models/comment.py
+@@ -101,6 +101,7 @@
+         icon_list: 图标列表.
+         vip_ui: VIP 展示信息.
+         sub_comments: 子评论列表.
++        replied_comments: 楼中楼引用的回复目标.
+     """
+ 
+     cmid: str = Field(validation_alias="CmId")
+@@ -126,6 +127,7 @@
+     icon_list: list[dict[str, Any]] = Field(default_factory=list, validation_alias="IconList")
+     vip_ui: dict[str, Any] = Field(default_factory=dict, validation_alias="VipUI")
+     sub_comments: list[dict[str, Any]] = Field(default_factory=list, validation_alias="SubComments")
++    replied_comments: list[dict[str, Any]] = Field(default_factory=list, validation_alias="RepliedComments")
+ 
+ 
+ class CommentListResponse(Response):
+--- a/qqmusic_api/modules/comment.py
++++ b/qqmusic_api/modules/comment.py
+@@ -3,11 +3,13 @@
+ from typing import Any
+ 
+ from ..core.endpoint import CgiRequestData, cgi_endpoint
++from ..core.exceptions import ApiException
+ from ..core.pagination import (
+     CursorStrategy,
+     MultiFieldContinuationStrategy,
+     PaginationParams,
+ )
++from ..core.versioning import Platform
+ from ..models.comment import (
+     AddCommentResponse,
+     CommentBizType,
+@@ -125,6 +127,58 @@
+         )
+ 
+     @cgi_endpoint(
++        key="comment.get_reply_comments",
++        module="music.globalComment.CommentReadServer",
++        method="GetReplyCommentList",
++        platform=Platform.WEB,
++        response_model=CommentListResponse,
++        item_type=CommentItem,
++    )
++    def get_reply_comments(
++        self,
++        biz_id: int,
++        root_cm_id: str,
++        page_num: int = 1,
++        page_size: int = 20,
++        last_comment_seq_no: str = "",
++    ) -> CgiRequestData:
++        """获取歌曲主评论下的回复.
++
++        Args:
++            biz_id: 数字歌曲 ID.
++            root_cm_id: 主评论的 cmid 原字符串.
++            page_num: 从 1 开始的页码.
++            page_size: 每页 1 到 20 条.
++            last_comment_seq_no: 上一页最后一条回复的 seq_no, 首页留空.
++        """
++        if biz_id <= 0 or not 1 <= len(root_cm_id) <= 256 or not root_cm_id.isprintable() or " " in root_cm_id:
++            raise ApiException("歌曲或主评论 ID 无效")
++        if page_num < 1 or not 1 <= page_size <= 20:
++            raise ApiException("回复分页参数无效")
++        if page_num > 1 and not last_comment_seq_no:
++            raise ApiException("翻页需要上一页末条回复的序号")
++        if last_comment_seq_no and not (
++            last_comment_seq_no.isascii() and last_comment_seq_no.isdigit() and len(last_comment_seq_no) <= 32
++        ):
++            raise ApiException("回复序号无效")
++
++        return CgiRequestData(
++            param={
++                "BizType": int(CommentBizType.SONG),
++                "BizSubType": 2,
++                "BizId": str(biz_id),
++                "RootCmId": root_cm_id,
++                "CmId": root_cm_id,
++                "PageNum": page_num - 1,
++                "PageSize": page_size,
++                "LastCommentSeqNo": last_comment_seq_no,
++                "PicEnable": 1,
++            },
++            pager_strategy=_build_comment_pager_strategy(),
++            items_extractor=lambda r: r.comments,
++        )
++
++    @cgi_endpoint(
+         key="comment.get_new_comments",
+         module="music.globalComment.CommentRead",
+         method="GetNewCommentList",
+--- a/web/src/routes/comment.py
++++ b/web/src/routes/comment.py
+@@ -12,6 +12,7 @@
+     R(CommentApi.get_hot_comments, "/song/{biz_id}/comments/hot", cache=PUBLIC_60),
+     R(CommentApi.get_moment_comments, "/song/{biz_id}/comments/moments", cache=PUBLIC_60),
+     R(CommentApi.get_new_comments, "/song/{biz_id}/comments/new", cache=PUBLIC_60),
++    R(CommentApi.get_reply_comments, "/song/{biz_id}/comments/replies", cache=PUBLIC_60),
+     R(CommentApi.get_recommend_comments, "/song/{biz_id}/comments/recommended", cache=PUBLIC_60),
+     R(
+         "comment",

@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 from fastapi import HTTPException
 from pydantic import ValidationError
 from qqmusic_api import Client, Credential
-from qqmusic_api.core.exceptions import ApiDataError
+from qqmusic_api.core.exceptions import ApiDataError, ApiException
 from qqmusic_api.core.response import build_result
 from qqmusic_api.models.search import GeneralSearchResponse, SearchByTypeResponse, SearchSelector
 from web.src.core.error_mapping import api_exception_status_code
@@ -20,6 +20,34 @@ from web.src.app import create_app
 
 
 class PatchTests(unittest.TestCase):
+    def test_comment_replies(self):
+        spec = create_app().openapi()
+        route = spec["paths"]["/song/{biz_id}/comments/replies"]["get"]
+        required = {param["name"] for param in route["parameters"] if param["required"]}
+        self.assertEqual(required, {"biz_id", "root_cm_id"})
+
+        async def check():
+            client = Client()
+            try:
+                root = "1!abc-XYZ*"
+                cursor = "1704087653449784065"
+                replies = client.comment.get_reply_comments
+                first = replies(97773, root)
+                self.assertEqual(first.method, "GetReplyCommentList")
+                self.assertEqual(first.param["PageNum"], 0)
+                self.assertEqual(first.param["RootCmId"], root)
+                self.assertEqual(first.param["CmId"], root)
+                second = replies(97773, root, page_num=2, last_comment_seq_no=cursor)
+                self.assertEqual(second.param["PageNum"], 1)
+                self.assertEqual(second.param["LastCommentSeqNo"], cursor)
+                with self.assertRaises(ApiException):
+                    replies(97773, root, page_num=2)
+                with self.assertRaises(ApiException):
+                    replies(97773, " ")
+            finally:
+                await client.close()
+        asyncio.run(check())
+
     def test_search_response_compat(self):
         cases = json.loads(Path(__file__).with_name("search_response_regression.json").read_text(encoding="utf-8"))
         mapping = {0: ("song", "item_song"), 1: ("singer", "singer"),
