@@ -16,4 +16,4 @@
 - WY、KG、KG Lite 的直连和托管路由直接返回子服务的响应体及 HTTP 状态。包括短路径和 /api/v1 路径，托管响应仍执行凭据泄漏检查。
 - QQ Python 0.9.0 通过 music-qq:3205；四套 /qq、/proxy/qq、/api/v1/qq、/api/v1/proxy/qq 保留原生响应，不增加 envelope；qq 独立于 lib-qq，凭据适配仅作用于 QQ Python。个人校验必须显式本人 Cookie，禁用共享回退，原 Go QQ 不改。
 
-- GitHub Actions ACR: see deploy/ACR-DEPLOY.md. Use one dedicated music-service image repository with server/go/kg/wy/qq tag prefixes; KG Lite shares KG. Main pushes select changed images, version tags publish without moving latest. Use compose.acr.yaml for pull-only deployment; keep the original Compose project and volumes.
+- GitHub Actions ACR: see deploy/ACR-DEPLOY.md. Use one dedicated music-service image repository with server/go/kg/wy/qq tag prefixes; KG Lite shares KG. Main pushes select changed images since the last successful main publication. Build and test all selected images on one runner, then log in once and push with retries. Version tags publish without moving latest. Use compose.acr.yaml for pull-only deployment; keep the original Compose project and volumes.

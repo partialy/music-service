@@ -20,7 +20,8 @@ PREFIXES = {
 }
 SHARED = (".dockerignore", ".github/workflows/docker-acr.yml",
           ".github/actions/build-and-push-acr/", "scripts/acr-targets.py",
-          "upstream-sources/SHA256SUMS", "upstream-sources/.gitattributes")
+          "upstream-sources/SHA256SUMS", "upstream-sources/.gitattributes",
+          "scripts/acr-publish.sh")
 
 
 def matches(path, prefix):
@@ -82,9 +83,9 @@ def main():
         os.environ.get("BEFORE", ""), os.environ.get("TARGET", ""),
         os.environ.get("VERSION", ""),
     )
-    matrix = {"include": [{"service": n, "dockerfile": IMAGES[n]} for n in names]}
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-        print("matrix=" + json.dumps(matrix, separators=(",", ":")), file=out)
+        print("names=" + json.dumps(names, separators=(",", ":")), file=out)
+        print("targets=" + " ".join(names), file=out)
         print("has_targets=" + str(bool(names)).lower(), file=out)
         print("version=" + version, file=out)
         print("latest=" + str(latest).lower(), file=out)

@@ -16,6 +16,7 @@ on:
       - '.github/workflows/docker-acr.yml'
       - '.github/actions/build-and-push-acr/**'
       - 'scripts/acr-targets.py'
+      - 'scripts/acr-publish.sh'
   workflow_dispatch:
     inputs:
       target:
@@ -25,88 +26,95 @@ on:
         default: all
         required: true
       version:
-        description: Optional release version (e.g. v1.0.0); empty publishes latest and SHA
+        description: Optional release version (e.g. v1.0.0)
         type: string
         required: false
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  prepare:
+  build:
+    name: Build all selected images, then publish to ACR
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-      has_targets: ${{ steps.plan.outputs.has_targets }}
-      version: ${{ steps.plan.outputs.version }}
-      latest: ${{ steps.plan.outputs.latest }}
+    timeout-minutes: 90
+    environment: build
+    concurrency:
+      group: music-service-acr-batch
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          # Queued main pushes can be coalesced; build the current main tip.
+          ref: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'refs/heads/main' || github.sha }}
       - name: Select images and validate release version
         id: plan
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          BEFORE: ${{ github.event.before }}
           TARGET: ${{ inputs.target }}
           VERSION: ${{ inputs.version }}
-        run: python3 scripts/acr-targets.py
-
-  build:
-    needs: prepare
-    if: needs.prepare.outputs.has_targets == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    environment: build
-    concurrency:
-      group: music-service-acr-${{ matrix.service }}
-      cancel-in-progress: false
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
-    name: Build & Push ${{ matrix.service }} (linux/amd64)
-    steps:
-      - uses: actions/checkout@v4
+        shell: bash
+        run: |
+          set -euo pipefail
+          BEFORE=""
+          if [ "$EVENT_NAME" = push ] && [ "$REF" = refs/heads/main ]; then
+            BEFORE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/docker-acr.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
+            if [ -n "$BEFORE" ] && ! git merge-base --is-ancestor "$BEFORE" HEAD; then BEFORE=""; fi
+          fi
+          export BEFORE
+          python3 scripts/acr-targets.py
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Validate source archives
+        if: steps.plan.outputs.has_targets == 'true'
         run: cd upstream-sources && sha256sum -c SHA256SUMS
-      - name: Prepare tags
-        id: meta
+      - name: Set up Docker Buildx
+        if: steps.plan.outputs.has_targets == 'true'
+        uses: docker/setup-buildx-action@v3
+      - name: Build server image
+        if: contains(fromJSON(steps.plan.outputs.names), 'server')
+        uses: ./.github/actions/build-and-push-acr
+        with:
+          dockerfile: Dockerfile
+          service: server
+      - name: Build go image
+        if: contains(fromJSON(steps.plan.outputs.names), 'go')
+        uses: ./.github/actions/build-and-push-acr
+        with:
+          dockerfile: music-engine/Dockerfile
+          service: go
+      - name: Build kg image
+        if: contains(fromJSON(steps.plan.outputs.names), 'kg')
+        uses: ./.github/actions/build-and-push-acr
+        with:
+          dockerfile: music-kg/Dockerfile
+          service: kg
+      - name: Build wy image
+        if: contains(fromJSON(steps.plan.outputs.names), 'wy')
+        uses: ./.github/actions/build-and-push-acr
+        with:
+          dockerfile: music-wy/Dockerfile
+          service: wy
+      - name: Build qq image
+        if: contains(fromJSON(steps.plan.outputs.names), 'qq')
+        uses: ./.github/actions/build-and-push-acr
+        with:
+          dockerfile: music-qq/Dockerfile
+          service: qq
+      - name: Log in once and push all selected images
+        if: steps.plan.outputs.has_targets == 'true'
         env:
           ACR_REGISTRY: ${{ vars.ACR_REGISTRY || secrets.ACR_REGISTRY }}
           ACR_NAMESPACE: ${{ vars.ACR_NAMESPACE || secrets.ACR_NAMESPACE }}
           ACR_RPO_NAME: ${{ vars.ACR_RPO_NAME || secrets.ACR_RPO_NAME }}
-          SERVICE: ${{ matrix.service }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-          LATEST: ${{ needs.prepare.outputs.latest }}
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+          TARGETS: ${{ steps.plan.outputs.targets }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          LATEST: ${{ steps.plan.outputs.latest }}
+          SOURCE_SHA: ${{ steps.plan.outputs.sha }}
         shell: bash
-        run: |
-          set -euo pipefail
-          : "${ACR_REGISTRY:?Missing ACR_REGISTRY}"
-          : "${ACR_NAMESPACE:?Missing ACR_NAMESPACE}"
-          : "${ACR_RPO_NAME:?Missing ACR_RPO_NAME}"
-          REPO="${ACR_REGISTRY}/${ACR_NAMESPACE}/${ACR_RPO_NAME}"
-          if ! [[ "$REPO" =~ ^[a-z0-9.-]+(:[0-9]+)?/[a-z0-9._-]+/[a-z0-9._-]+$ ]]; then
-            echo "::error::Invalid ACR registry/namespace/repository; use a dedicated music-service repository."
-            exit 1
-          fi
-          {
-            echo 'tags<<IMAGE_TAGS'
-            echo "$REPO:$SERVICE-sha-$GITHUB_SHA"
-            if [ -n "$VERSION" ]; then echo "$REPO:$SERVICE-$VERSION"; fi
-            if [ "$LATEST" = true ]; then echo "$REPO:$SERVICE-latest"; fi
-            echo IMAGE_TAGS
-          } >> "$GITHUB_OUTPUT"
-      - name: Build, test and push to ACR
-        uses: ./.github/actions/build-and-push-acr
-        with:
-          context: .
-          dockerfile: ${{ matrix.dockerfile }}
-          cache-scope: music-service-${{ matrix.service }}
-          tags: ${{ steps.meta.outputs.tags }}
-          qq-test: ${{ matrix.service == 'qq' }}
-          acr-registry: ${{ vars.ACR_REGISTRY || secrets.ACR_REGISTRY }}
-          acr-username: ${{ secrets.ACR_USERNAME }}
-          acr-password: ${{ secrets.ACR_PASSWORD }}
+        run: bash scripts/acr-publish.sh

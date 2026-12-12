@@ -23,8 +23,8 @@
 ## 2. 发布策略
 
 流水线：`.github/workflows/docker-acr.yml`，使用 Linux AMD64。
-每个镜像独立构建及缓存，QQ 镜像在推送前运行补丁回归测试。
-每次推送最多重试三次。五套镜像对应六个容器：
+同一个 Runner 依次构建全部所选镜像，各镜像独立缓存；QQ 镜像在推送前运行补丁回归测试。
+全部构建和测试通过后才统一登录 ACR，正常仅登录一次。登录和每个 Tag 推送最多重试三次；先推 SHA/版本 Tag，再推 latest。多 Tag 推送不是原子事务，部分推送成功仍有可能。五套镜像对应六个容器：
 
 | 服务 | latest Tag | 版本 Tag 示例 |
 | --- | --- | --- |
@@ -35,7 +35,7 @@
 | music-qq | qq-latest | qq-v1.0.0 |
 
 - main 分支推送：按变更路径选择镜像，发布服务-latest 和服务-sha-完整提交SHA。
-  公共构建配置或校验清单变化时构建全部；第一次推送也构建全部。
+  公共构建配置或校验清单变化时构建全部；第一次推送也构建全部。自动构建以最近一次成功的 main 推送流水线为比较基线，补齐此前失败或排队合并期间的变化。
 - Actions → Build and Push Music Service Images → Run workflow：选择 all 或单个服务，
   可填写 v1.0.0 等版本号；main 上手动执行同时更新 latest。
 - Git 标签 v1.0.0 构建全部，qq-v1.0.0 等服务前缀标签只构建对应镜像。
@@ -44,7 +44,7 @@
 
 ## 3. 服务器只拉取成品镜像
 
-上传 compose.acr.yaml、nacos-config.example.json（首次部署）、原有 web-admin 和 Nginx 配置。
+后端最小部署需要 compose.acr.yaml、.env 和 nacos-config.json（即使未启用 Nacos，当前 Compose 也要求挂载文件存在；首次部署可复制模板）。如需 Admin，再额外部署 web-admin 和 Nginx 配置。
 在原部署目录保留 .env、nacos-config.json 与现有数据卷。首次部署时按 DEPLOYMENT.md 配置密钥。
 
 在 .env 中增加（替换为实际镜像仓库地址）：
