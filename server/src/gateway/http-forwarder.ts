@@ -12,7 +12,7 @@ import type { SystemConfigService } from '../services/system-config.service';
 import type { MemoryLruCache } from './cache/memory-lru';
 import { buildCacheKey, classifyCacheTier, isCacheablePayload, resolveTtlSec, type CredentialScope } from './cache/rules';
 import type { Singleflight } from './cache/singleflight';
-import { evaluateManagedPolicy, isBlockedUpstreamPath } from './policy';
+import { evaluateManagedPolicy, isBlockedUpstreamPath, isKgPersonalYouthPath } from './policy';
 import type { ServiceGuardRegistry } from './resilience/circuit-breaker';
 import { normalizeQqCredential } from './security/qq-credential';
 import { scopedCookie } from './security/cookie-scope';
@@ -283,6 +283,14 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
   const hasCallerQuery = [...params.keys()].some((k) => k === 'cookie' || k.startsWith('cookie['));
   if (service.id === 'qq' && [...params.keys()].some(k => /^(?:cookie(?:\[|$)|musicid$|musickey$|qm_keyst$|qqmusic_key$|refresh_key$|access_token$|refresh_token$)/i.test(k))) {
     throw new ApiError(400, 'input', 'QQ 登录凭据请通过 Cookie 或 X-Music-Credential 请求头传递');
+  }
+  if (isKgPersonalYouthPath(service.id, route)) {
+    // New personal endpoints use explicitly supplied account credentials, not anonymous/managed requests.
+    const personal = cookieMap(String(headers.cookie ?? ''));
+    res.set('Cache-Control', 'private, no-store');
+    if (!/^\d+$/.test(personal.userid ?? '') || !personal.token) {
+      throw new ApiError(403, 'input', '该接口需要本人 KG/KG Lite Cookie 请求头');
+    }
   }
   let credentialScope: CredentialScope = hasCallerHeader || hasCallerQuery ? 'caller' : 'anonymous';
   let managedCookie = '';

@@ -129,6 +129,19 @@ async function main() {
       assert.equal((await request(proxy + '/user/playlist')).status, 403);
       assert.equal((await request(proxy + '/login/cellphone')).status, 403);
 
+      if (engine !== 'wy') {
+        for (const path of ['/user/batch/union/vipinfo/v1','/youth/listen/level/rank','/youth/listen/rank','/youth/listen/rank/total','/youth/playhistory/get','/youth/playhistory/upload']) {
+          const before = seen.length;
+          assert.equal((await request(proxy + path)).status, 403);
+          assert.equal((await request(direct + path)).status, 403);
+          assert.equal(seen.length, before);
+          const personal = await request(proxy + path, {headers:{'X-Music-Credential':'userid=123; token=fixture-personal'}});
+          assert.equal(personal.status, 200);
+          assert.equal(seen.at(-1).headers.cookie,'userid=123; token=fixture-personal');
+          assert.equal(personal.headers.get('cache-control'), 'no-store');
+        }
+      }
+
       // 托管代理：响应泄露托管凭据时拦截 502
       assert.equal((await request(proxy + '/search?keywords=leak')).status, 502);
 

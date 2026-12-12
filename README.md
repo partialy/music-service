@@ -45,7 +45,7 @@ Go 1.25+、Node 22+。分别启动：
 ## 上游授权
 music-lib: https://github.com/guohuiyuan/music-lib/tree/3c48a6bb23944ee12c2ae286a68cb8ce44e768c7 ，AGPL-3.0；Go Bridge 使用原生库，许可证见 music-engine/LICENSE.upstream。对外部署或分发前须按适用许可提供对应源代码和声明，HTTP 隔离本身不解除许可义务。
 
-KuGouMusicApi: https://github.com/MakcRe/KuGouMusicApi/tree/786fe07514b99158d19b24f7f5cea11977a1db67 ，MIT。独立镜像固定原版 commit 与 pnpm lockfile 构建。关闭原版 URL 共享缓存和请求日志中的业务响应，保留原生模块行为。仅学习研究和授权用途。
+KuGouMusicApi: https://github.com/MakcRe/KuGouMusicApi/tree/786fe07514b99158d19b24f7f5cea11977a1db67 ，MIT。独立镜像使用基于该 commit 的本地 1.6.3-local-20261212 固定源码归档与 pnpm lockfile 构建。关闭原版 URL 共享缓存和请求日志中的业务响应，保留原生模块行为。仅学习研究和授权用途。
 
 NeteaseCloudMusicApi 4.34.1: https://registry.npmjs.org/NeteaseCloudMusicApi ，MIT，原版 npm tgz 与锁文件安装。
 

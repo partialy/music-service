@@ -9,7 +9,7 @@
 | NeteaseCloudMusicApi | https://registry.npmjs.org/NeteaseCloudMusicApi | 4.34.1 / f653cc3ba2b5d63a098d7e7c3e077796848fad94 | MIT |
 | golang.org/x/text | https://proxy.golang.org/golang.org/x/text | v0.39.0 | BSD-3-Clause |
 
-Go 使用官方 Go Module zip/mod/info，包含实际构建需要的全部两项模块；go.sum 验证模块内容。KG 使用固定 commit 的 GitHub 源码归档。WY 使用官方 npm tgz，SHA1 4ec9c5b9a2b99b81598bcd5ce120831b3efe6316，与 npm registry 及原 yarn.lock 的 integrity 一致。
+Go 使用官方 Go Module zip/mod/info，包含实际构建需要的全部两项模块；go.sum 验证模块内容。KG 原版固定 commit 归档保留用于回滚；当前使用 1.6.3-local-20261212 本地源码快照（基于原版归档，仅覆盖已核对的 23 个更新/新增文件，未核实新的上游 commit）。WY 使用官方 npm tgz，SHA1 4ec9c5b9a2b99b81598bcd5ce120831b3efe6316，与 npm registry 及原 yarn.lock 的 integrity 一致。
 
 `music-engine/prepare-upstream.sh` 生成 Go vendor 目录，并将 `music-engine/patches/` 下的补丁应用到构建副本。更新 music-lib 版本时同步核对这些补丁。
 

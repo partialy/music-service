@@ -53,6 +53,12 @@ const MANAGED_DENY_PATTERNS: RegExp[] = [
   /^\/setting(?:\/|$)/i,
 ];
 
+/** Personal concept-edition account history and ranking routes must never use the shared pool. */
+export function isKgPersonalYouthPath(service: ServiceId | undefined, path: string): boolean {
+  return (service === 'kg' || service === 'kg-lite') &&
+    /^\/(?:youth\/(?:listen|playhistory)(?:\/|$)|user\/batch\/union\/vipinfo\/v1(?:\/|$))/i.test(path);
+}
+
 export function isBlockedUpstreamPath(service: ServiceId, normalizedPath: string): boolean {
   const rules = BLOCKED_UPSTREAM_PATHS[service];
   if (!rules) return false;
@@ -90,7 +96,7 @@ export function evaluateManagedPolicy(method: string, normalizedPath: string, se
   if (service === "qq" && !isQqPublicRead(normalizedPath)) {
     return { allowed: false, reason: "QQ 托管凭据仅允许已确认的公开只读接口" };
   }
-  if (MANAGED_DENY_PATTERNS.some((pattern) => pattern.test(normalizedPath))) {
+  if (isKgPersonalYouthPath(service, normalizedPath) || MANAGED_DENY_PATTERNS.some((pattern) => pattern.test(normalizedPath))) {
     return { allowed: false, reason: '该接口涉及账号或私人数据，请使用个人 Cookie' };
   }
   return { allowed: true };
