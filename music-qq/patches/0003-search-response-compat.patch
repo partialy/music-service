@@ -1,0 +1,222 @@
+--- a/qqmusic_api/core/response.py
++++ b/qqmusic_api/core/response.py
+@@ -6,7 +6,7 @@
+ from typing import TYPE_CHECKING, Any, Literal, TypeAlias, TypeVar, overload
+ 
+ import orjson as json
+-from pydantic import BaseModel
++from pydantic import BaseModel, ValidationError
+ 
+ from .exceptions import (
+     ApiDataError,
+@@ -131,7 +131,16 @@
+     if response_model is None:
+         return raw
+     if issubclass(response_model, BaseModel):
+-        return response_model.model_validate(raw)
++        try:
++            return response_model.model_validate(raw)
++        except ValidationError as exc:
++            errors = exc.errors(include_input=False, include_context=False, include_url=False)
++            details = "; ".join(
++                f"{'.'.join(map(str, error['loc']))}: {error['type']}" for error in errors
++            )
++            raise ApiDataError(
++                f"{response_model.__name__} validation failed ({len(errors)}): {details}",
++            ) from None
+     return raw
+ 
+ 
+--- a/qqmusic_api/models/search.py
++++ b/qqmusic_api/models/search.py
+@@ -28,18 +28,30 @@
+         relatedword_group: 相关搜索词推荐组.
+     """
+ 
++    # Search responses can omit optional metadata inherited from Song.
++    isonly: int = 0
++    language: int = 0
++    genre: int = 0
++    index_cd: int = 0
++    index_album: int = 0
++    status: int = 0
++    bpm: int = 0
++    ov: int = 0
++    sa: int = 0
++    es: str = ""
++
+     search_title: str
+     title_main: str
+-    title_extra: str
++    title_extra: str = ""
+     fav_show: str
+-    desc: str
+-    desc_icon: str
++    desc: str = ""
++    desc_icon: str = ""
+     hotness: dict[str, Any] = Field()
+-    hotness_desc: str
+-    vec_hotness: list[dict[str, Any]] = Field()
+-    content: str
++    hotness_desc: str = ""
++    vec_hotness: list[dict[str, Any]] = Field(default_factory=list)
++    content: str = ""
+     new_status: int = Field(validation_alias="newStatus")
+-    protect: int
++    protect: int = 0
+     relatedword_group: dict[str, Any] = Field()
+ 
+ 
+@@ -81,14 +93,14 @@
+     type: int = Field(0, json_schema_extra={"jsonpath": "$.core_album_config.album_type"})
+     award_label: str = Field("", json_schema_extra={"jsonpath": "$.core_album_config.award_label"})
+     hotness: dict[str, Any]
+-    hotness_desc: str
++    hotness_desc: str = ""
+     label_new: dict[str, Any]
+     audio_play: RankingInfo
+     pic: str
+-    pic_icon: str
++    pic_icon: str = ""
+     singer: str
+     singer_list: list[Singer]
+-    tag_list: list[str]
++    tag_list: list[str] = Field(default_factory=list)
+     url: str
+ 
+ 
+@@ -116,9 +128,9 @@
+     """
+ 
+     pic: str = Field(validation_alias="singerPic")
+-    song_num: int = Field(validation_alias="songNum")
+-    album_num: int = Field(validation_alias="albumNum")
+-    mv_num: int = Field(validation_alias="mvNum")
++    song_num: int = Field(default=0, validation_alias="songNum")
++    album_num: int = Field(default=0, validation_alias="albumNum")
++    mv_num: int = Field(default=0, validation_alias="mvNum")
+     subtitle: str
+ 
+ 
+@@ -139,9 +151,9 @@
+     play_count: int = Field(validation_alias="play_count")
+     duration: int
+     publish_date: str = Field(validation_alias="publish_date")
+-    singer_id: int = Field(validation_alias="singerid")
++    singer_id: int = Field(default=0, validation_alias="singerid")
+     singer_mid: str = Field(validation_alias="singermid")
+-    singer_name: str = Field(validation_alias="singername")
++    singer_name: str = Field(default="", validation_alias="singername")
+ 
+ 
+ T = TypeVar("T")
+@@ -187,6 +199,14 @@
+     id: int
+     name: str
+     type: int
++
++
++class SearchSelectorResult(Response):
++    """Returned search selector or group heading; either numeric field may be absent."""
++
++    id: int | None = None
++    name: str = ""
++    type: int | None = None
+ 
+ 
+ class SearchByTypeResponse(Response):
+@@ -216,27 +236,34 @@
+     estimate_sum: int = Field(json_schema_extra={"jsonpath": "$.meta.estimate_sum"})
+     total_num: int = Field(json_schema_extra={"jsonpath": "$.meta.sum"})
+     song: list[SongSearch] = Field(
++        default_factory=list,
+         json_schema_extra={"jsonpath": "$.body.item_song"},
+     )
+     singer: list[SingerSearch] = Field(
++        default_factory=list,
+         json_schema_extra={"jsonpath": "$.body.singer"},
+     )
+     album: list[AlbumSearch] = Field(
++        default_factory=list,
+         json_schema_extra={"jsonpath": "$.body.item_album"},
+     )
+     songlist: list[SongListSearch] = Field(
++        default_factory=list,
+         json_schema_extra={"jsonpath": "$.body.item_songlist"},
+     )
+     user: list[dict[str, Any]] = Field(
++        default_factory=list,
+         json_schema_extra={"jsonpath": "$.body.item_user"},
+     )
+     audio_alum: list[AlbumSearch] = Field(
++        default_factory=list,
+         json_schema_extra={"jsonpath": "$.body.item_audio"},
+     )
+     mv: list[MvSearch] = Field(
++        default_factory=list,
+         json_schema_extra={"jsonpath": "$.body.item_mv"},
+     )
+-    selectors: list[list[SearchSelector]] = Field(
++    selectors: list[list[SearchSelectorResult]] = Field(
+         default_factory=list,
+         json_schema_extra={"jsonpath": "$.body.multi_extern_info.selectors"},
+     )
+@@ -269,21 +296,27 @@
+         json_schema_extra={"jsonpath": "$.meta.nextpage_start"},
+     )
+     song: GeneralSearchRequestBody[SongSearch] = Field(
++        default_factory=GeneralSearchRequestBody[SongSearch],
+         json_schema_extra={"jsonpath": "$.body.item_song"},
+     )
+     singer: GeneralSearchRequestBody[SingerSearch] = Field(
++        default_factory=GeneralSearchRequestBody[SingerSearch],
+         json_schema_extra={"jsonpath": "$.body.singer"},
+     )
+     mv: GeneralSearchRequestBody[MvSearch] = Field(
++        default_factory=GeneralSearchRequestBody[MvSearch],
+         json_schema_extra={"jsonpath": "$.body.item_mv"},
+     )
+     album: GeneralSearchRequestBody[AlbumSearch] = Field(
++        default_factory=GeneralSearchRequestBody[AlbumSearch],
+         json_schema_extra={"jsonpath": "$.body.item_album"},
+     )
+     songlist: GeneralSearchRequestBody[SongListSearch] = Field(
++        default_factory=GeneralSearchRequestBody[SongListSearch],
+         json_schema_extra={"jsonpath": "$.body.item_songlist"},
+     )
+     audio: GeneralSearchRequestBody[AlbumSearch] = Field(
++        default_factory=GeneralSearchRequestBody[AlbumSearch],
+         json_schema_extra={"jsonpath": "$.body.item_audio"},
+     )
+     direct: list[dict[str, Any]] = Field(
+@@ -291,6 +324,7 @@
+         json_schema_extra={"jsonpath": "$.body.direct_result.direct_group"},
+     )
+     related: GeneralSearchRequestBody[RelatedSearchWord] = Field(
++        default_factory=GeneralSearchRequestBody[RelatedSearchWord],
+         json_schema_extra={"jsonpath": "$.body.item_related"},
+     )
+ 
+--- a/qqmusic_api/modules/search.py
++++ b/qqmusic_api/modules/search.py
+@@ -285,7 +285,19 @@
+             | list[MvSearch]
+             | list[dict[str, Any]]
+         ):
+-            return r.song or r.singer or r.album or r.songlist or r.mv or r.user or r.audio_alum or []
++            if normalized_search_type == SearchType.SINGER:
++                return r.singer
++            if normalized_search_type == SearchType.ALBUM:
++                return r.album
++            if normalized_search_type == SearchType.SONGLIST:
++                return r.songlist
++            if normalized_search_type == SearchType.MV:
++                return r.mv
++            if normalized_search_type == SearchType.USER:
++                return r.user
++            if normalized_search_type == SearchType.AUDIO_ALBUM:
++                return r.audio_alum
++            return r.song
+ 
+         pager_strategy = PageStrategy[SearchByTypeResponse](
+             page_key="page_num",

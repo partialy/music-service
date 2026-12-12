@@ -1,12 +1,18 @@
 """Run against the extracted, patched upstream tree with its locked environment."""
 import asyncio
+import json
+from pathlib import Path
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from fastapi import HTTPException
 from pydantic import ValidationError
-from qqmusic_api import Credential
+from qqmusic_api import Client, Credential
+from qqmusic_api.core.exceptions import ApiDataError
+from qqmusic_api.core.response import build_result
+from qqmusic_api.models.search import GeneralSearchResponse, SearchByTypeResponse, SearchSelector
+from web.src.core.error_mapping import api_exception_status_code
 from qqmusic_api.models.user import UserFavAlbumResponse
 from web.src.modules.login import check_expired_adapter
 from web.src.routing.executor import _wrap_success
@@ -14,6 +20,43 @@ from web.src.app import create_app
 
 
 class PatchTests(unittest.TestCase):
+    def test_search_response_compat(self):
+        cases = json.loads(Path(__file__).with_name("search_response_regression.json").read_text(encoding="utf-8"))
+        mapping = {0: ("song", "item_song"), 1: ("singer", "singer"),
+                   2: ("album", "item_album"), 3: ("songlist", "item_songlist"),
+                   4: ("mv", "item_mv"), 100: ("song", "item_song")}
+        for case in cases:
+            with self.subTest(case=case["name"]):
+                t = case["type"]
+                field, key = mapping[t]
+                raw = case["data"]
+                result = build_result(raw, GeneralSearchResponse if t == 100 else SearchByTypeResponse)
+                bucket, expected = getattr(result, field), raw["body"][key]
+                if t == 100:
+                    bucket, expected = bucket.items, expected["items"]
+                self.assertTrue(bucket)
+                self.assertEqual(len(bucket), len(expected))
+
+    def test_search_validation_boundary(self):
+        with self.assertRaises(ValidationError):
+            SearchSelector.model_validate({"name": "group"})
+        raw = {"meta": {"searchid": "test", "perpage": 10, "nextpage": -1,
+                        "estimate_sum": 1, "sum": 1}, "body": {"item_song": [{}]}}
+        with self.assertRaises(ApiDataError) as error:
+            build_result(raw, SearchByTypeResponse)
+        self.assertEqual(api_exception_status_code(error.exception), 502)
+
+    def test_search_type_extraction(self):
+        async def check():
+            client = Client()
+            try:
+                response = SearchByTypeResponse.model_construct(song=["song"], singer=["singer"])
+                self.assertEqual(list(client.search.search_by_type("x", search_type=0).items_extractor(response)), ["song"])
+                self.assertEqual(list(client.search.search_by_type("x", search_type=1).items_extractor(response)), ["singer"])
+            finally:
+                await client.close()
+        asyncio.run(check())
+
     def test_empty_albums(self):
         base = {"number": 0, "hasmore": 0, "total": 0, "hide": False}
         for data in (base, {**base, "v_list": []}, {**base, "total": 10, "v_list": []}):
