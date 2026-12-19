@@ -140,7 +140,9 @@ export async function handleSongMetadata(req: Request, res: Response, service: U
     };
     // Only anonymous metadata; never store a personal credential or its entitlement response.
     const key = 'song-metadata:' + createHash('sha256').update(JSON.stringify([source,service.baseUrl,ids,extra])).digest('hex');
-    const data = cookie || !cacheEnabled || req.get('cache-control')?.includes('no-cache') ? await load() : await publicQuality(key,source,cache,singleflight,load,res);
+    const qqCacheBypass = source === 'qq' && (req.get('X-ApiCache-Bypass')?.trim() === '1' ||
+      Object.hasOwn(req.query, 'timestamp') || Object.hasOwn(req.query, 'T') || Object.hasOwn(req.query, 't'));
+    const data = qqCacheBypass || cookie || !cacheEnabled || req.get('cache-control')?.includes('no-cache') ? await load() : await publicQuality(key,source,cache,singleflight,load,res);
     result = ids.length === 1 ? data[0] : {list:data};
   }
   if (containsLeakedSecret(result,extractCredentialSecrets(cookie))) throw new ApiError(502,'upstream','音源响应包含敏感字段');

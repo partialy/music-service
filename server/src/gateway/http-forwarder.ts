@@ -228,7 +228,20 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
   const { service, mountPrefix, wrapEnvelope, streamDirect, proxyMode } = opts;
   const queryIndex = req.url.indexOf('?');
   const rawPath = queryIndex < 0 ? req.url : req.url.slice(0, queryIndex);
-  const query = queryIndex < 0 ? '' : req.url.slice(queryIndex);
+  let query = queryIndex < 0 ? '' : req.url.slice(queryIndex);
+  let qqCacheBypass = false;
+  if (service.id === 'qq') {
+    const parts = query.slice(1).split('&');
+    const markers = parts.filter(part => {
+      const key = new URLSearchParams(part).keys().next().value;
+      return key === 'timestamp' || key === 'T' || key === 't';
+    });
+    qqCacheBypass = req.get('X-ApiCache-Bypass')?.trim() === '1' || markers.length > 0;
+    if (markers.length) {
+      const remaining = parts.filter(part => !markers.includes(part)).join('&');
+      query = remaining ? '?' + remaining : '';
+    }
+  }
 
   let route: string;
   try {
@@ -321,7 +334,7 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
   const settings = deps.systemConfig.get();
   const tier = classifyCacheTier(req.method, route, credentialScope, false, service.id);
   const ttlSec = resolveTtlSec(tier, settings);
-  const cacheable = ttlSec > 0 && req.method === 'GET';
+  const cacheable = !qqCacheBypass && ttlSec > 0 && req.method === 'GET';
   const cacheKey = cacheable
     ? buildCacheKey({ service: service.id, scope: credentialScope, method: req.method, path: route, query })
     : '';

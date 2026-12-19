@@ -30,6 +30,16 @@ async function main() {
     calls.push({ url: req.url, method: req.method, cookie: req.headers.cookie, auth: req.headers.authorization, body: Buffer.concat(chunks).toString() });
     res.setHeader('Content-Type', 'application/json');
     const path = new URL(req.url, 'http://localhost').pathname;
+    if (path === '/login/qrcode/qq/status' || path === '/login/phone/authcode' || path === '/login/phone/authorize') {
+      const query = new URL(req.url, 'http://localhost').searchParams;
+      const allowed = path.endsWith('/status') ? ['identifier'] : path.endsWith('/authcode') ? ['phone','country_code'] : ['phone','auth_code'];
+      if ([...query.keys()].some(k => !allowed.includes(k))) { res.statusCode=422; return res.end('{}'); }
+      return res.end(JSON.stringify({code:0,data:Object.fromEntries(query)}));
+    }
+    if (path === '/search/search_by_type' && req.url.includes('bypass-test')) {
+      await new Promise(r=>setTimeout(r,30));
+      return res.end(JSON.stringify({code:0,data:{count:calls.length}}));
+    }
     if (path === '/openapi.json') return res.end('{"openapi":"3.1.0","info":{"title":"QQ","version":"0.9.1"},"paths":{"/user/get_vip_info":{"get":{}}}}');
     if (path === '/login/check_expired') return res.end(JSON.stringify(expiryResponse));
     if (path === '/song/query_song') return res.end('{"code":0,"data":{"tracks":[{"id":123,"mid":"abc","file":{"size_128mp3":100,"size_flac":0}}]}}');
@@ -95,6 +105,36 @@ async function main() {
     const managed = await fetch(root+'/proxy/qq/search/search_by_type?keyword=hello');
     assert.equal(managed.status,200);assert.equal(calls.at(-1).cookie,normalized);assert.equal(managed.headers.get('x-cache'),'BYPASS');
     assert.equal((await fetch(root+'/proxy/qq/search/search_by_type?keyword=leak')).status,502);
+    for (const prefix of ['/qq','/api/v1/qq']) {
+      for (const [path, method, query, expected] of [
+        ['/login/qrcode/qq/status','GET','identifier=a%2Bb%20c&timestamp=1&T=2&t=3',{identifier:'a+b c'}],
+        ['/login/phone/authcode','POST','phone=13800000000&country_code=86&T=1',{phone:'13800000000',country_code:'86'}],
+        ['/login/phone/authorize','POST','phone=13800000000&auth_code=001234&timestamp=1',{phone:'13800000000',auth_code:'001234'}],
+      ]) {
+        const r=await fetch(root+prefix+path+'?'+query,{method,headers:{'X-ApiCache-Bypass':'1'}});
+        assert.equal(r.status,200); assert.equal(r.headers.get('x-cache'),'BYPASS');
+        assert.deepEqual((await r.json()).data,expected);
+      }
+    }
+    const bypassUrl=root+'/qq/search/search_by_type?keyword=bypass-test';
+    const initial=await fetch(bypassUrl); assert.equal(initial.headers.get('x-cache'),'MISS'); const saved=await initial.json();
+    const n=calls.length;
+    for(const [suffix,headers] of [['',{'X-ApiCache-Bypass':'1'}],['&timestamp=1',{}],['&T=2',{}],['&t=3',{}]]) {
+      const r=await fetch(bypassUrl+suffix,{headers}); assert.equal(r.headers.get('x-cache'),'BYPASS'); assert.notDeepEqual(await r.json(),saved);
+      assert.equal(calls.at(-1).url,'/search/search_by_type?keyword=bypass-test');
+    }
+    assert.equal(calls.length,n+4);
+    const hit=await fetch(bypassUrl); assert.equal(hit.headers.get('x-cache'),'HIT'); assert.deepEqual(await hit.json(),saved);
+    const concurrent=calls.length;
+    await Promise.all([1,2,3].map(()=>fetch(bypassUrl,{headers:{'X-ApiCache-Bypass':'1'}}).then(r=>r.json())));
+    assert.equal(calls.length,concurrent+3);
+    const qBefore=calls.length;
+    await fetch(qualityUrl,{headers:{'X-ApiCache-Bypass':'1'}});
+    await fetch(qualityUrl+'&T=1');
+    await fetch(qualityUrl+'&timestamp=1');
+    await fetch(qualityUrl+'&t=1');
+    await fetch(qualityUrl);
+    assert.equal(calls.length,qBefore+4);
     const anon = root+'/qq/search/search_by_type?keyword=hello';
     assert.equal((await fetch(anon)).headers.get('x-cache'),'MISS');
     assert.equal((await fetch(root+'/api/v1/qq/search/search_by_type?keyword=hello')).headers.get('x-cache'),'HIT');
