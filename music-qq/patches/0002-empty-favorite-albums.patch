@@ -9,21 +9,17 @@
  
  from .base import MV, Album, Singer, SongList
  from .request import BaseModel, Response
-@@ -172,7 +172,17 @@
-     hasmore: int
-     hide: bool
-     albums: list[UserFavAlbumItem] = Field(json_schema_extra={"jsonpath": "$.v_list[*]"})
--    failed_album_ids: list[int] = Field(validation_alias="v_failAlbumId")
-+    failed_album_ids: list[int] = Field(default_factory=list, validation_alias="v_failAlbumId")
+@@ -182,6 +182,14 @@
+         json_schema_extra={"jsonpath": "$.v_list[*]"},
+     )
+     failed_album_ids: list[int] = Field(default_factory=list, validation_alias="v_failAlbumId")
 +
 +    @model_validator(mode="before")
 +    @classmethod
-+    def _normalize_empty_page(cls, data: Any) -> Any:
-+        # Empty responses may omit v_list; JSONPath [*] also matches no items
-+        # for an explicitly empty list. Do not mask a missing nonempty page.
-+        if isinstance(data, dict) and "albums" not in data:
-+            if data.get("v_list") == [] or ("v_list" not in data and data.get("total") == 0):
-+                return {**data, "albums": []}
++    def _validate_nonempty_page(cls, data: Any) -> Any:
++        """Reject missing album data on nonempty pages."""
++        if isinstance(data, dict) and "albums" not in data and "v_list" not in data and data.get("total", 0) > 0:
++            raise ValueError("Missing album list on nonempty page")
 +        return data
  
  

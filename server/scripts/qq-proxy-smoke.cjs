@@ -30,7 +30,7 @@ async function main() {
     calls.push({ url: req.url, method: req.method, cookie: req.headers.cookie, auth: req.headers.authorization, body: Buffer.concat(chunks).toString() });
     res.setHeader('Content-Type', 'application/json');
     const path = new URL(req.url, 'http://localhost').pathname;
-    if (path === '/openapi.json') return res.end('{"openapi":"3.1.0","info":{"title":"QQ","version":"0.9.0"},"paths":{"/user/get_vip_info":{"get":{}}}}');
+    if (path === '/openapi.json') return res.end('{"openapi":"3.1.0","info":{"title":"QQ","version":"0.9.1"},"paths":{"/user/get_vip_info":{"get":{}}}}');
     if (path === '/login/check_expired') return res.end(JSON.stringify(expiryResponse));
     if (path === '/song/query_song') return res.end('{"code":0,"data":{"tracks":[{"id":123,"mid":"abc","file":{"size_128mp3":100,"size_flac":0}}]}}');
     if (path === '/user/1234567890123456789/created_songlists') return res.end('{"code":0,"data":{"playlists":[{"id":987,"dirid":201,"uin":1234567890123456789}]}}');

@@ -1,6 +1,6 @@
 # music-service
 
-NodeBase Server / Admin + 独立原生 Go music-lib 服务。Go 已接入 13 个音源，KG 独立 JS 已接入（KuGouMusicApi 1.6.3）；WY 独立 JS 已接入（NeteaseCloudMusicApi 4.34.1）；KG Lite 独立概念版复用 KG 1.6.3，platform=lite；QQ 独立 Python 已接入（QQMusicApi 0.9.0）。上游版本 v1.1.3-0.20261122145328-3c48a6bb2394。
+NodeBase Server / Admin + 独立原生 Go music-lib 服务。Go 已接入 13 个音源，KG 独立 JS 已接入（KuGouMusicApi 1.6.3）；WY 独立 JS 已接入（NeteaseCloudMusicApi 4.34.1）；KG Lite 独立概念版复用 KG 1.6.3，platform=lite；QQ 独立 Python 已接入（QQMusicApi 0.9.1）。上游版本 v1.1.3-0.20261122145328-3c48a6bb2394。
 
 ## Docker Compose
 
@@ -80,7 +80,7 @@ MUSIC_QQ_TIMEOUT_MS 可选（默认 30000），本地 MUSIC_QQ_URL 默认 http:/
 
 四套 QQ 前缀 /qq、/proxy/qq、/api/v1/qq、/api/v1/proxy/qq 全部保留上游 JSON/HTTP 状态，不新增 success 或外层 data。个人 Cookie 或 X-Music-Credential 由网关转换为 Python 标准字段。QQ Python 托管 adapter=qq 与 Go adapter=lib 独立；原 Go 路由及 SDK 保持。私有接口与取链不缓存；托管仅开放明确只读路径。通过 music-qq/patches 修复上游 /login/check_expired，返回 data.expired 布尔值；收藏专辑空集合返回正常。详见 server/api-docs/client/music-qq/README.md。Admin 文档 /upstream-docs/qq/docs/ 以本地 Swagger 渲染原生 OpenAPI（只读，公开搜索另可在统一接口文档试调）。
 
-QQMusicApi: https://github.com/L-1124/QQMusicApi，GPL-3.0-or-later，归档来自本地实测 0.9.0 源码副本，原 commit 未核实；LICENSE 在归档内。部署、分发和账号使用须符合适用许可及平台授权。Windows 解包启动、真实 VIP 查询、mock 全量回归与打包已通过；Linux Docker 构建及生产签名网关联调待验收。
+QQMusicApi: https://github.com/L-1124/QQMusicApi，GPL-3.0-or-later，归档来自本地实测 0.9.1 源码副本，官方 tag v0.9.1 (6947a13)；LICENSE 在归档内。部署、分发和账号使用须符合适用许可及平台授权。Windows 解包启动、真实 VIP 查询、mock 全量回归与打包已通过；Linux Docker 构建及生产签名网关联调待验收。
 
 ## ACR image publishing
 

@@ -12,7 +12,7 @@
 | music-kg | Docker 容器 | 不映射 | KuGouMusicApi 1.6.3 |
 | music-wy | Docker 容器 | 不映射 | NeteaseCloudMusicApi 4.34.1 |
 | music-kg-lite | Docker 容器 | 不映射 | KuGouMusicApi 1.6.3（platform=lite） |
-| music-qq | Docker 容器 | 不映射（内部3205） | QQMusicApi Python 0.9.0 |
+| music-qq | Docker 容器 | 不映射（内部3205） | QQMusicApi Python 0.9.1 |
 
 `web-admin` 不再合并进 `music-service` Docker 镜像，由宿主机直接托管并反向代理到 `music-service`（3200），5200 仅为本地开发端口。五个引擎通过 Docker 内部网络访问，不需要映射到宿主机。
 

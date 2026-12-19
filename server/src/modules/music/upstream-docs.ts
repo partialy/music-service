@@ -115,7 +115,7 @@ export function upstreamDocsRouter(config: AppConfig) {
     try {
       await readUpstream(config.musicQqUrl + '/');
       htmlHeaders(res, randomBytes(16).toString('base64'), config.adminEmbedAllowOrigins);
-      return res.send('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>QQ 音乐 API</title><body style="font-family:sans-serif;padding:32px"><h2>QQ 音乐 Python API 0.9.0</h2><p>服务运行正常</p><a href="/upstream-docs/qq/docs/">查看原版 OpenAPI 文档</a></body></html>');
+      return res.send('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>QQ 音乐 API</title><body style="font-family:sans-serif;padding:32px"><h2>QQ 音乐 Python API 0.9.1</h2><p>服务运行正常</p><a href="/upstream-docs/qq/docs/">查看原版 OpenAPI 文档</a></body></html>');
     } catch { return errorPage(res, 503, 'QQ 音乐 API 暂时不可用', config.adminEmbedAllowOrigins); }
   });
   router.get('/qq/docs/', (_req, res) => {

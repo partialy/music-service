@@ -107,8 +107,8 @@ export function buildServiceRegistry(config: AppConfig): UpstreamServiceDef[] {
       v1StreamDirect: true,
       defaultPlatform: 'qq',
       credentialAdapter: 'qq',
-      version: '0.9.0',
-      upstream: 'QQMusicApi-0.9.0-local',
+      version: '0.9.1',
+      upstream: 'QQMusicApi-0.9.1-local',
       testPath: '/login/check_expired',
     },
     {
