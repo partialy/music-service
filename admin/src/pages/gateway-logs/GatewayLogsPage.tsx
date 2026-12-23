@@ -31,6 +31,7 @@ export function GatewayLogsPage() {
   const [cacheStatus, setCacheStatus] = useState<string>();
   const [outcome, setOutcome] = useState<string>();
   const [pathQuery, setPathQuery] = useState('');
+  const [reqIdQuery, setReqIdQuery] = useState('');
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -52,6 +53,7 @@ export function GatewayLogsPage() {
     if (cacheStatus) params.set('cacheStatus', cacheStatus);
     if (outcome) params.set('outcome', outcome);
     if (pathQuery.trim()) params.set('path', pathQuery.trim());
+    if (reqIdQuery.trim()) params.set('reqId', reqIdQuery.trim());
 
     void getGatewayLogs(params)
       .then((res) => {
@@ -66,7 +68,7 @@ export function GatewayLogsPage() {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [hours, service, mode, cacheStatus, outcome, pathQuery, page, reload]);
+  }, [hours, service, mode, cacheStatus, outcome, pathQuery, reqIdQuery, page, reload]);
 
   const handleCleanup = async (payload: { mode: 'all' } | { mode: 'keepLatest'; count: number }) => {
     try {
@@ -162,6 +164,12 @@ export function GatewayLogsPage() {
             style={{ width: 220 }}
             onSearch={(val) => { setPathQuery(val); setPage(1); }}
           />
+          <Input.Search
+            allowClear
+            placeholder="按 Req ID 搜索"
+            style={{ width: 200 }}
+            onSearch={(val) => { setReqIdQuery(val); setPage(1); }}
+          />
         </Space>
 
         <Table
@@ -169,7 +177,7 @@ export function GatewayLogsPage() {
           size="small"
           loading={loading}
           dataSource={data.list}
-          scroll={{ x: 1080 }}
+          scroll={{ x: 1320 }}
           pagination={{
             current: page,
             pageSize: 20,
@@ -187,7 +195,7 @@ export function GatewayLogsPage() {
             {
               title: '路径 / 参数摘要',
               render: (_, r: GatewayLogItem) => (
-                <div>
+                <div style={{ minWidth: 240, overflowWrap: 'anywhere' }}>
                   <code>{r.path}</code>
                   {r.query_summary && (
                     <div>
@@ -220,19 +228,25 @@ export function GatewayLogsPage() {
             {
               title: 'Req ID',
               dataIndex: 'req_id',
-              width: 100,
-              render: (v: string) => <Typography.Text code copyable={{ text: v }}>{v.slice(0, 8)}</Typography.Text>,
+              width: 128,
+              render: (v: string) => (
+                <Typography.Text code copyable={{ text: v }} style={{ whiteSpace: 'nowrap' }}>
+                  {v.slice(0, 8)}
+                </Typography.Text>
+              ),
             },
             {
               title: '详情',
               width: 96,
+              align: 'center',
+              fixed: 'right',
               render: (_, row: GatewayLogItem) => row.has_detail
                 ? <Button size="small" onClick={() => setDetailRow(row)}>查看详情</Button>
                 : '—',
             },
           ]}
         />
-        {detailRow && <GatewayErrorDetailDialog row={detailRow} onClose={() => setDetailRow(undefined)} />}
+        <GatewayErrorDetailDialog row={detailRow} onClose={() => setDetailRow(undefined)} />
       </Card>
     </main>
   );

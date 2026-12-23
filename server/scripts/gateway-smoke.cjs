@@ -190,6 +190,10 @@ async function main() {
     assert.equal(JSON.stringify(summary).includes('fixture-query'), false);
     assert.equal(summary.data.list.find((item) => item.req_id === recovered.headers.get('x-request-id')).has_detail, 0);
 
+    const byReqId = await (await fetch(root + '/api/v1/admin/gateway/logs?reqId=' + encodeURIComponent(row.req_id.slice(0, 8)))).json();
+    assert.equal(byReqId.data.total, 1);
+    assert.equal(byReqId.data.list[0].req_id, row.req_id);
+
     const readDetail = (id) => fetch(root + '/api/v1/admin/gateway/logs/' + id + '/detail');
     const detailRes = await readDetail(row.id);
     assert.equal(detailRes.status, 200);

@@ -1,7 +1,8 @@
 .dashboard-page {
   --dashboard-ink: #17253e;
   --dashboard-muted: #8491a5;
-  max-width: 1400px;
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
   color: var(--dashboard-ink);
 }

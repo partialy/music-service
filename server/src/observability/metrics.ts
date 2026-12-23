@@ -14,6 +14,7 @@ export const metricsFilterSchema = z.object({
   cacheStatus: z.enum(['HIT', 'MISS', 'BYPASS']).optional(),
   outcome: z.enum(['success', 'input', 'cancelled', 'upstream', 'timeout', 'credentials', 'server']).optional(),
   path: z.string().max(300).optional(),
+  reqId: z.string().trim().max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().nonnegative().default(0),
 });
@@ -177,6 +178,7 @@ export class GatewayMetricsService {
     if (filter.cacheStatus) { clauses.push('cache_status = ?'); bindings.push(filter.cacheStatus); }
     if (filter.outcome) { clauses.push('outcome = ?'); bindings.push(filter.outcome); }
     if (filter.path) { clauses.push('path LIKE ?'); bindings.push(`%${filter.path}%`); }
+    if (filter.reqId) { clauses.push('req_id LIKE ?'); bindings.push(`%${filter.reqId}%`); }
 
     const where = clauses.join(' AND ');
     const list = this.db.prepare(`
