@@ -12,6 +12,7 @@ assert.equal(source('server/src/modules/platform-credentials/validate-cookie.ts'
 const accepted = [
   ['a=1; b=2','kg','a=1; b=2'],
   [' a = 1 ; b = abc== ; ','wy','a=1; b=abc=='],
+  ['_ntes_nnid=b9037977dcfd53c8890d64b4962b544e,1788424161590; MUSIC_U=abc','wy','_ntes_nnid=b9037977dcfd53c8890d64b4962b544e,1788424161590; MUSIC_U=abc'],
   ['a=; b=%E4%B8%AD','kg-lite','a=; b=%E4%B8%AD'],
   ['token="abc=="','lib-kg','token="abc=="'],
   ['name=x&y=z','lib-qq','name=x&y=z'],

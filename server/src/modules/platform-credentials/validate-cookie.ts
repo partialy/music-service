@@ -3,7 +3,7 @@ export type CookieValidation = { ok: true; value: string } | { ok: false; messag
 
 const MAX_LENGTH = 16384;
 const keyPattern = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
-const cookieOctets = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*$/;
+const cookieOctets = /^[\x21\x23-\x3A\x3C-\x5B\x5D-\x7E]*$/;
 const setCookieAttributes = new Set(['path', 'domain', 'expires', 'max-age', 'secure', 'httponly', 'samesite', 'partitioned', 'priority']);
 const invalid = (message: string): CookieValidation => ({ ok: false, message });
 
@@ -59,7 +59,7 @@ export function validateCookie(input: unknown, target = ''): CookieValidation {
     if (seen.has(unique)) return invalid(label + '存在重复键名，请保留一个值');
     seen.add(unique);
     const content = value.startsWith('"') && value.endsWith('"') && value.length >= 2 ? value.slice(1, -1) : value;
-    if (!cookieOctets.test(content)) return invalid(label + '的值包含非法字符（如空格、逗号、反斜杠或不成对引号），请检查是否缺少分号或复制错误');
+    if (!cookieOctets.test(content)) return invalid(label + '的值包含非法字符（如空格、反斜杠或不成对引号），请检查是否缺少分号或复制错误');
     normalized.push(key + '=' + value);
   }
   if (!normalized.length) return invalid('请输入至少一组 key=value');
