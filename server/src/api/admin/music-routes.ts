@@ -191,6 +191,10 @@ export function createMusicAdminRoutes(deps: MusicAdminDeps) {
     const filter = parseMetricsFilter(req.query);
     respond(res, 200, 'success', 'OK', metrics.listLogs(filter));
   });
+  router.get('/gateway/logs/:id/detail', (req, res) => {
+    const id = parseInput(z.coerce.number().int().positive(), req.params.id);
+    respond(res, 200, 'success', 'OK', metrics.getLogDetail(id));
+  });
   router.delete('/gateway/logs', (req, res) => {
     const input = parseInput(logCleanupSchema, req.body);
     respond(res, 200, 'success', '请求日志已清理', metrics.cleanupLogs(input));

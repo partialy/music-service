@@ -116,6 +116,7 @@ export interface GatewayLogItem {
   duration_ms: number;
   upstream_ms: number | null;
   client_ip: string | null;
+  has_detail?: 0 | 1;
 }
 
 export interface GatewayLogPage {
@@ -165,6 +166,10 @@ export function getGatewayOverview(params: URLSearchParams): Promise<ApiResponse
 
 export function getGatewayLogs(params: URLSearchParams): Promise<ApiResponse<GatewayLogPage>> {
   return request(`/gateway/logs?${params.toString()}`, (v) => v as GatewayLogPage);
+}
+
+export function getGatewayLogDetail(id: number, signal: AbortSignal): Promise<ApiResponse<Record<string, unknown>>> {
+  return request(`/gateway/logs/${id}/detail`, (v) => v as Record<string, unknown>, { signal });
 }
 
 export function cleanupGatewayLogs(

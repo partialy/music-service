@@ -7,6 +7,7 @@ import { queryFavoriteSongs, querySongQualities, type NativeSource, type NativeR
 import { normalizeQqCredential } from './security/qq-credential';
 import { containsLeakedSecret, extractCredentialSecrets } from './security/response-guard';
 import type { ServiceGuardRegistry } from './resilience/circuit-breaker';
+import { gatewayErrorCapture, type GatewayErrorCapture } from '../observability/error-detail';
 import { createHash } from 'node:crypto';
 import type { MemoryLruCache } from './cache/memory-lru';
 import type { Singleflight } from './cache/singleflight';
@@ -37,7 +38,7 @@ function readCookie(req: Request, source: NativeSource, required: boolean) {
   if (required && source === 'wy' && !cookieMap(value).MUSIC_U) throw new ApiError(401,'credentials','需要本人音源账号凭据');
   return value;
 }
-function makeRead(service: UpstreamServiceDef, guards: ServiceGuardRegistry, cookie: string): NativeRead {
+function makeRead(service: UpstreamServiceDef, guards: ServiceGuardRegistry, cookie: string, capture?: GatewayErrorCapture): NativeRead {
   return async (path, query = {}) => {
     const base = new URL(service.baseUrl);
     if (!base.pathname.endsWith('/')) base.pathname += '/';
@@ -50,7 +51,8 @@ function makeRead(service: UpstreamServiceDef, guards: ServiceGuardRegistry, coo
         headers: { accept:'application/json', ...(cookie ? { cookie } : {}) } });
       if (!response.ok) {
         if (response.status >= 500) guards.recordFailure(service.id);
-        await response.body?.cancel();
+        if (capture) await capture.recordNativeFailure(target, response);
+        else await response.body?.cancel();
         throw new ApiError(response.status === 401 || response.status === 403 ? response.status : 502, 'upstream','音源请求失败');
       }
       const reader = response.body?.getReader();
@@ -65,7 +67,8 @@ function makeRead(service: UpstreamServiceDef, guards: ServiceGuardRegistry, coo
           chunks.push(value);
         }
       } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
-      const root = record(JSON.parse(Buffer.concat(chunks).toString('utf8'), (_key, value: unknown, context?: {source?:string}) => {
+      const body = Buffer.concat(chunks);
+      const root = record(JSON.parse(body.toString('utf8'), (_key, value: unknown, context?: {source?:string}) => {
         // Native account/song identifiers may exceed Number.MAX_SAFE_INTEGER.
         if (typeof value === 'number' && Number.isInteger(value) && !Number.isSafeInteger(value) && /^-?[0-9]+$/.test(context?.source ?? '')) return context!.source;
         return value;
@@ -73,6 +76,7 @@ function makeRead(service: UpstreamServiceDef, guards: ServiceGuardRegistry, coo
       if (service.id === 'qq' ? root.code !== 0 || root.success === false :
           service.id === 'wy' ? root.code !== 200 :
           Number(root.status) !== 1 || Number(root.error_code ?? 0) !== 0) {
+        capture?.recordUpstream(target, response.status, Object.fromEntries(response.headers), body);
         throw new ApiError(502,'upstream','音源业务请求失败');
       }
       guards.recordSuccess(service.id);
@@ -113,7 +117,7 @@ export async function handleSongMetadata(req: Request, res: Response, service: U
   const favorite = req.path === '/user/favorite/songs';
   res.set('Cache-Control','private, no-store');
   const cookie = readCookie(req,source,favorite);
-  const read = makeRead(service,guards,cookie);
+  const read = makeRead(service,guards,cookie,gatewayErrorCapture(res));
   let result: unknown;
   if (favorite) {
     const offset = integer(req.query.offset,0,100000);

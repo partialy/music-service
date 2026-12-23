@@ -1,5 +1,7 @@
 import type Database from 'better-sqlite3';
 import type { Outcome } from '../api/types';
+import type { GatewayErrorDetail } from './error-detail';
+import { GatewayErrorDetailStore } from './error-detail-store';
 import type { SystemConfigService } from '../services/system-config.service';
 
 export type CacheStatus = 'HIT' | 'MISS' | 'BYPASS';
@@ -19,6 +21,7 @@ export interface GatewayLogEntry {
   durationMs: number;
   upstreamMs: number | null;
   clientIp: string | null;
+  errorDetail?: GatewayErrorDetail;
 }
 
 const DAY_MS = 86_400_000;
@@ -81,6 +84,8 @@ export class GatewayLogger {
   private readonly upsertMetric: Database.Statement;
   private readonly flushTx: Database.Transaction<(items: GatewayLogEntry[]) => void>;
 
+  readonly errorDetails: GatewayErrorDetailStore;
+
   constructor(
     private readonly db: Database.Database,
     private readonly systemConfig: SystemConfigService,
@@ -88,6 +93,7 @@ export class GatewayLogger {
     private readonly flushIntervalMs = 1000,
     private readonly maxQueueSize = 10_000,
   ) {
+    this.errorDetails = new GatewayErrorDetailStore(db);
     this.insertLog = db.prepare(`
       INSERT INTO gateway_logs (
         req_id, created_at, service, platform, mode, method, path, query_summary,
@@ -121,8 +127,13 @@ export class GatewayLogger {
         b_over = b_over + excluded.b_over
     `);
     this.flushTx = db.transaction((items: GatewayLogEntry[]) => {
+      let hasErrorDetails = false;
       for (const item of items) {
-        this.insertLog.run(item);
+        const row = this.insertLog.run(item);
+        if (item.errorDetail) {
+          this.errorDetails.save(Number(row.lastInsertRowid), item.errorDetail);
+          hasErrorDetails = true;
+        }
         const hour = Math.floor(item.createdAt / HOUR_MS) * HOUR_MS;
         const failed = ['upstream', 'timeout', 'credentials', 'server'].includes(item.outcome) ? 1 : 0;
         const d = Math.max(0, item.durationMs);
@@ -145,6 +156,7 @@ export class GatewayLogger {
           bOver: d >= 3000 ? 1 : 0,
         });
       }
+      if (hasErrorDetails) this.errorDetails.prune();
     });
   }
 

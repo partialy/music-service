@@ -7,6 +7,7 @@ import type { MusicEngineClient } from '../modules/music/engine-client';
 import type { CredentialStore } from '../modules/platform-credentials/store';
 import type { GatewayLogger, CacheStatus } from '../observability/logger';
 import { sanitizeQuerySummary } from '../observability/logger';
+import { gatewayErrorCapture, GatewayErrorCapture } from '../observability/error-detail';
 import type { Outcome } from '../api/types';
 import type { SystemConfigService } from '../services/system-config.service';
 import type { MemoryLruCache } from './cache/memory-lru';
@@ -44,9 +45,12 @@ function createTraceAndLogMiddleware(
     res.locals.reqId = reqId;
     res.locals.cacheStatus = 'BYPASS';
     res.set('X-Request-Id', reqId);
+    const capture = new GatewayErrorCapture(req, res);
+    res.locals.errorCapture = capture;
 
     const queryIndex = req.url.indexOf('?');
     const rawQuery = queryIndex < 0 ? '' : req.url.slice(queryIndex);
+    const rawPath = queryIndex < 0 ? req.url : req.url.slice(0, queryIndex);
 
     let saved = false;
     function save(cancelled: boolean) {
@@ -55,7 +59,12 @@ function createTraceAndLogMiddleware(
       res.off('finish', finished);
       res.off('close', closed);
       const outcome: Outcome = cancelled ? 'cancelled' : (res.locals.outcome ?? (res.statusCode < 400 ? 'success' : 'server'));
+      const status = cancelled ? 499 : res.statusCode;
       const cacheStatus: CacheStatus = res.locals.cacheStatus ?? 'BYPASS';
+      const route = String(res.locals.routeName ?? rawPath);
+      const path = service === 'qq'
+        ? route.replace(/^\/user\/[^/]+(?=\/(?:homepage|created_songlists|fav|follow|fans|music_gene)(?:\/|$))/, '/user/:id')
+        : route;
       logger.record({
         reqId,
         createdAt,
@@ -63,14 +72,15 @@ function createTraceAndLogMiddleware(
         platform: res.locals.platform ?? null,
         mode,
         method: req.method,
-        path: service === 'qq' ? String(res.locals.routeName ?? (queryIndex < 0 ? req.url : req.url.slice(0, queryIndex)) ?? '/').replace(/^\/user\/[^/]+(?=\/(?:homepage|created_songlists|fav|follow|fans|music_gene)(?:\/|$))/, '/user/:id') : (res.locals.routeName ?? (queryIndex < 0 ? req.url : req.url.slice(0, queryIndex)) ?? '/'),
+        path,
         querySummary: sanitizeQuerySummary(rawQuery),
-        status: cancelled ? 499 : res.statusCode,
+        status,
         outcome,
         cacheStatus,
         durationMs: Math.round(performance.now() - start),
         upstreamMs: typeof res.locals.upstreamMs === 'number' ? res.locals.upstreamMs : null,
         clientIp: req.ip ?? null,
+        errorDetail: status >= 400 ? capture.snapshot(status, !cancelled) : undefined,
       });
     }
     const finished = () => save(false);
@@ -138,18 +148,25 @@ export function mountHttpGatewayServices(app: Express, deps: GatewayPipelineDeps
   }
 }
 
-/**
- * 挂载 Go RPC 子服务（在 express.json() 之后挂载）。
- */
+/** Go RPC 在请求跟踪之后解析 JSON，从而保留解析失败的请求。 */
 export function mountGoGatewayService(app: Express, deps: GatewayPipelineDeps): void {
   const goService = deps.services.find((s) => s.protocol === 'go-rpc');
   if (!goService) return;
   const publicCors = cors({ origin: '*' });
   const rateLimit = createGatewayRateLimiter(deps.systemConfig);
 
+  const parseJson = express.json({
+    limit: '1mb',
+    verify: (_req, res, buffer) => {
+      const capture = gatewayErrorCapture(res as express.Response);
+      capture?.requestBody.append(buffer);
+      capture?.finishRequestBody();
+    },
+  });
   const directRouter = express.Router();
   directRouter.use(publicCors);
   directRouter.use(createTraceAndLogMiddleware(goService.id, 'direct', deps.logger));
+  directRouter.use(parseJson);
   directRouter.use(rateLimit);
   directRouter.use(
     createGoRpcRouter(
@@ -168,6 +185,7 @@ export function mountGoGatewayService(app: Express, deps: GatewayPipelineDeps): 
   const proxyRouter = express.Router();
   proxyRouter.use(publicCors);
   proxyRouter.use(createTraceAndLogMiddleware(goService.id, 'proxy', deps.logger));
+  proxyRouter.use(parseJson);
   proxyRouter.use(rateLimit);
   proxyRouter.use(
     createGoRpcRouter(

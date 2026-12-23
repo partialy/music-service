@@ -20,6 +20,8 @@
 
 - GitHub Actions ACR: see deploy/ACR-DEPLOY.md. Use one dedicated music-service image repository with server/go/kg/wy/qq tag prefixes; KG Lite shares KG. Main pushes select changed images since the last successful main publication. Build and test all selected images on one runner, then log in once and push with retries. Version tags publish without moving latest. Use compose.acr.yaml for pull-only deployment; keep the original Compose project and volumes.
 
+- 网关请求日志统一在音源路由采集。成功只留摘要；HTTP >= 400（含取消的 499）原始详情以明文 JSON 落库，最多保留 200 条并随摘要保留期和清理动作级联删除，可在管理面板「请求日志」直接点击查看。单侧正文最多保留 256 KiB，记录采集字节数和截断状态。
+
 - 三方红心与单曲音质接口见 server/song-metadata-api.md：个人凭据独立、红心不缓存、匿名音质复用有界 LRU。
 
 - KG/KG Lite 使用 1.6.3-local-20261212 固定快照；新概念版会员、听歌排行及历史接口只接受显式个人 Cookie 请求头，不使用共享账号、不缓存。Docker 子服务继续使用独立 bootstrap，不注册 Nacos；仅主服务按 REG_TO_NACOS 配置注册。

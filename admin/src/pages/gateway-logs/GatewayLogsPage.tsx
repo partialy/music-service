@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, App, Button, Card, Input, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
 import { RefreshCw, Trash2 } from 'lucide-react';
 import { cleanupGatewayLogs, getGatewayLogs, type GatewayLogItem } from '../../api/systemConfig';
+import { GatewayErrorDetailDialog } from './GatewayErrorDetailDialog';
 import '../dashboard/dashboard.css';
 
 const formatTime = (ms: number) => new Date(ms).toLocaleString('zh-CN', { hour12: false });
@@ -34,6 +35,7 @@ export function GatewayLogsPage() {
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [detailRow, setDetailRow] = useState<GatewayLogItem>();
   const [data, setData] = useState<{ list: GatewayLogItem[]; total: number }>({ list: [], total: 0 });
 
   useEffect(() => {
@@ -221,8 +223,16 @@ export function GatewayLogsPage() {
               width: 100,
               render: (v: string) => <Typography.Text code copyable={{ text: v }}>{v.slice(0, 8)}</Typography.Text>,
             },
+            {
+              title: '详情',
+              width: 96,
+              render: (_, row: GatewayLogItem) => row.has_detail
+                ? <Button size="small" onClick={() => setDetailRow(row)}>查看详情</Button>
+                : '—',
+            },
           ]}
         />
+        {detailRow && <GatewayErrorDetailDialog row={detailRow} onClose={() => setDetailRow(undefined)} />}
       </Card>
     </main>
   );

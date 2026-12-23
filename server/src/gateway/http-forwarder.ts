@@ -1,5 +1,6 @@
 import http from 'node:http';
 import https from 'node:https';
+import { Transform } from 'node:stream';
 import { pipeline as streamPipeline } from 'node:stream/promises';
 import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
 import type { Request, Response } from 'express';
@@ -8,6 +9,7 @@ import type { AppConfig } from '../config/env';
 import type { UpstreamServiceDef } from '../config/services';
 import type { CredentialStore } from '../modules/platform-credentials/store';
 import { cookieMap } from '../modules/music/types';
+import { gatewayErrorCapture, type GatewayErrorCapture } from '../observability/error-detail';
 import type { SystemConfigService } from '../services/system-config.service';
 import type { MemoryLruCache } from './cache/memory-lru';
 import { buildCacheKey, classifyCacheTier, isCacheablePayload, resolveTtlSec, type CredentialScope } from './cache/rules';
@@ -31,7 +33,7 @@ function excludedHeaders(headers: http.IncomingHttpHeaders): Set<string> {
   ]);
 }
 
-async function readRequestBody(req: Request): Promise<Buffer> {
+async function readRequestBody(req: Request, capture?: GatewayErrorCapture): Promise<Buffer> {
   const length = Number(req.headers['content-length'] || 0);
   if (length > MAX_REQUEST_BYTES) throw new ApiError(413, 'input', 'Request body too large');
   const parts: Buffer[] = [];
@@ -39,9 +41,11 @@ async function readRequestBody(req: Request): Promise<Buffer> {
   for await (const value of req) {
     const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
     size += chunk.length;
+    capture?.requestBody.append(chunk);
     if (size > MAX_REQUEST_BYTES) throw new ApiError(413, 'input', 'Request body too large');
     parts.push(chunk);
   }
+  capture?.finishRequestBody();
   return Buffer.concat(parts);
 }
 
@@ -199,7 +203,18 @@ async function streamDirectUpstream(
     if (req.method === 'GET' || req.method === 'HEAD') {
       upstreamReq.end();
     } else {
-      void streamPipeline(req, upstreamReq).catch((err) => {
+      const capture = gatewayErrorCapture(res);
+      const requestStream = capture ? streamPipeline(req, new Transform({
+        transform(chunk: Buffer, _encoding, callback) {
+          capture.requestBody.append(chunk);
+          callback(null, chunk);
+        },
+        flush(callback) {
+          capture.finishRequestBody();
+          callback();
+        },
+      }), upstreamReq) : streamPipeline(req, upstreamReq);
+      void requestStream.catch((err) => {
         upstreamReq.destroy();
         reject(err);
       });
@@ -226,6 +241,7 @@ export interface ForwardOptions {
 
 export async function forwardHttpRequest(req: Request, res: Response, deps: HttpForwarderDeps, opts: ForwardOptions): Promise<void> {
   const { service, mountPrefix, wrapEnvelope, streamDirect, proxyMode } = opts;
+  const capture = gatewayErrorCapture(res);
   const queryIndex = req.url.indexOf('?');
   const rawPath = queryIndex < 0 ? req.url : req.url.slice(0, queryIndex);
   let query = queryIndex < 0 ? '' : req.url.slice(queryIndex);
@@ -386,7 +402,7 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
   }
 
   // 3. 缓冲模式（支持缓存写入、Singleflight 并发折叠、托管凭据扫描、/api/v1 JSON 包壳）
-  const body = req.method === 'GET' || req.method === 'HEAD' ? Buffer.alloc(0) : await readRequestBody(req);
+  const body = req.method === 'GET' || req.method === 'HEAD' ? Buffer.alloc(0) : await readRequestBody(req, capture);
   headers['accept-encoding'] = 'identity';
   if (body.length > 0 || req.headers['content-length'] !== undefined) {
     headers['content-length'] = String(body.length);
@@ -421,6 +437,7 @@ export async function forwardHttpRequest(req: Request, res: Response, deps: Http
 
   res.locals.upstreamMs = upstreamResult.upstreamMs;
   const { status } = upstreamResult;
+  if (status >= 400) capture?.recordUpstream(target, status, upstreamResult.headers, upstreamResult.body);
   const contentType = String(upstreamResult.headers['content-type'] ?? 'application/octet-stream');
   const isJson = /\b(?:application\/(?:[\w.+-]*\+)?json|text\/json)\b/i.test(contentType);
   res.locals.outcome = status < 400 ? 'success' : 'upstream';

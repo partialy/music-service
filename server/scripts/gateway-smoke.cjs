@@ -39,6 +39,14 @@ async function main() {
     upstreamCalls++;
     res.setHeader('Content-Type', 'application/json');
     if (req.url === '/') return res.end('{}');
+    if (req.url.startsWith('/diagnostic-post')) {
+      const parts = [];
+      for await (const chunk of req) parts.push(chunk);
+      const body = Buffer.concat(parts).toString('utf8');
+      res.statusCode = 400;
+      res.write('{"code":400,');
+      return res.end('"echo":' + JSON.stringify(body) + '}');
+    }
     if (shouldFail) {
       res.statusCode = 502;
       return res.end('{"code":502}');
@@ -164,6 +172,56 @@ async function main() {
     shouldFail = false;
     const recovered = await fetch(root + '/wy/search?keywords=recovered');
     assert.equal(recovered.status, 200);
+
+    const cookie = 'MUSIC_U=fixture-cookie-for-error-detail';
+    const params = '?offset=0&limit=101&token=fixture-query';
+    const failed = await fetch(root + '/api/v1/wy/user/favorite/songs' + params, {
+      headers: { 'X-Music-Credential': cookie },
+    });
+    assert.equal(failed.status, 400);
+    const rawError = await failed.text();
+    assert.match(rawError, /分页参数无效/);
+
+    const summary = await (await fetch(root + '/api/v1/admin/gateway/logs')).json();
+    const row = summary.data.list.find((item) => item.req_id === failed.headers.get('x-request-id'));
+    assert.equal(row.has_detail, 1);
+    assert.equal(row.path, '/user/favorite/songs');
+    assert.equal(JSON.stringify(summary).includes('fixture-cookie-for-error-detail'), false);
+    assert.equal(JSON.stringify(summary).includes('fixture-query'), false);
+    assert.equal(summary.data.list.find((item) => item.req_id === recovered.headers.get('x-request-id')).has_detail, 0);
+
+    const readDetail = (id) => fetch(root + '/api/v1/admin/gateway/logs/' + id + '/detail');
+    const detailRes = await readDetail(row.id);
+    assert.equal(detailRes.status, 200);
+    assert.equal(detailRes.headers.get('cache-control'), 'no-store');
+    const { data } = await detailRes.json();
+    assert.equal(data.request.url, '/api/v1/wy/user/favorite/songs' + params);
+    assert.ok(data.request.headers.includes(cookie));
+    assert.equal(data.response.status, 400);
+    assert.equal(data.response.body.content, rawError);
+    const stored = db.prepare('SELECT detail FROM gateway_error_details WHERE log_id = ?').get(row.id).detail;
+    assert.equal(typeof stored, 'string');
+    assert.equal(JSON.parse(stored).response.body.content, rawError);
+
+    const postContent = '{"hello":"streaming request"}';
+    const streamed = await fetch(root + '/wy/diagnostic-post', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: postContent,
+    });
+    assert.equal(streamed.status, 400);
+    const streamedContent = await streamed.text();
+    const recent = await (await fetch(root + '/api/v1/admin/gateway/logs')).json();
+    const streamedId = recent.data.list.find((item) => item.req_id === streamed.headers.get('x-request-id')).id;
+    const streamDetail = await (await readDetail(streamedId)).json();
+    assert.equal(streamDetail.data.request.body.content, postContent);
+    assert.equal(streamDetail.data.request.body.complete, true);
+    assert.equal(streamDetail.data.response.body.content, streamedContent);
+
+    const cleared = await fetch(root + '/api/v1/admin/gateway/logs', {
+      method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'all' }),
+    });
+    assert.equal(cleared.status, 200);
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM gateway_error_details').get().count, 0);
+    assert.equal((await readDetail(row.id)).status, 404);
 
     console.log('Gateway smoke passed: LRU eviction, shared cache, singleflight, private bypass, biz-error guard, circuit breaker, iframe guard');
   } finally {

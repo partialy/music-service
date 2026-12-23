@@ -181,12 +181,18 @@ export class GatewayMetricsService {
     const where = clauses.join(' AND ');
     const list = this.db.prepare(`
       SELECT id, req_id, created_at, service, service AS module, platform, mode, method,
-        path, path AS route, query_summary, status, outcome, cache_status, duration_ms, upstream_ms, client_ip
+        path, path AS route, query_summary, status, outcome, cache_status, duration_ms, upstream_ms, client_ip,
+        EXISTS (SELECT 1 FROM gateway_error_details WHERE log_id = gateway_logs.id) AS has_detail
       FROM gateway_logs WHERE ${where}
       ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
     `).all(...bindings, filter.limit, filter.offset);
     const { total } = this.db.prepare(`SELECT COUNT(*) AS total FROM gateway_logs WHERE ${where}`).get(...bindings) as { total: number };
     return { list, total, limit: filter.limit, offset: filter.offset, hasMore: filter.offset + list.length < total };
+  }
+
+  getLogDetail(id: number) {
+    this.logger.flush();
+    return this.logger.errorDetails.read(id);
   }
 
   cleanupLogs(input: z.infer<typeof logCleanupSchema>): { deleted: number } {

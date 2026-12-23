@@ -18,6 +18,7 @@ import { operationAuditMiddleware } from './middleware/operation-audit.middlewar
 import { MusicEngineClient } from './modules/music/engine-client';
 import { upstreamDocsRouter } from './modules/music/upstream-docs';
 import { CredentialStore } from './modules/platform-credentials/store';
+import { gatewayErrorCapture } from './observability/error-detail';
 import type { GatewayLogger } from './observability/logger';
 import type { GatewayMetricsService } from './observability/metrics';
 import { ApiDocsService } from './services/api-docs.service';
@@ -88,10 +89,9 @@ export function createApp(config: AppConfig, appServices: AppServices, db: Datab
   // 1. 在 express.json() 之前挂载 HTTP 全量转发子服务，保留原生流式请求体
   mountHttpGatewayServices(app, gatewayDeps);
 
-  app.use(express.json({ limit: '1mb' }));
-
-  // 2. 在 express.json() 之后挂载 Go RPC 子服务
+  // 2. Go RPC 子服务在路由内部解析 JSON，便于采集解析失败详情
   mountGoGatewayService(app, gatewayDeps);
+  app.use(express.json({ limit: '1mb' }));
 
   // 3. 管理接口（无内置认证，由前置网关统一鉴权；支持白名单 CORS 供外部 Admin 集成）
   app.use('/api/v1/admin', createAdminCorsMiddleware(config.adminEmbedAllowOrigins));
@@ -145,6 +145,7 @@ export function createApp(config: AppConfig, appServices: AppServices, db: Datab
   }
 
   const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+    gatewayErrorCapture(res)?.recordError(error);
     if (res.headersSent) return next(error);
     if (error instanceof ApiError) {
       res.locals.outcome = error.outcome;
